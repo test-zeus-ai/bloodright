@@ -204,8 +204,9 @@ async function run(plan) {
           for (;;) {
             if (await locator.evaluate(node => node instanceof HTMLTextAreaElement || (node instanceof HTMLInputElement &&
                 ['text', 'search', 'url', 'tel', 'email', 'password'].includes(node.type)), undefined, {timeout: remaining(stop)})) break;
-            if (stop - performance.now() < 25) throw Object.assign(error('ACTION_TIMEOUT'), {beforeInput: true});
             await delay(20);
+            // Check after the wait, which can overrun on a busy machine. Nothing has been typed yet.
+            if (stop - performance.now() < 25) throw Object.assign(error('ACTION_TIMEOUT'), {beforeInput: true});
           }
           await locator.fill(step.value, options);
           possible = true;
