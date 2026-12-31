@@ -50,6 +50,8 @@ node node_modules/playwright-core/cli.js install --only-shell chromium
 node fixtures/run.mjs demo --out="$PWD/qa-results/demo"
 ```
 
+On Ubuntu 23.10 or newer, first [allow the browser sandbox](docs/GUIDE.md#set-up-the-browser-and-test-harness).
+
 Set `PWB_CHROMIUM` to the absolute executable path if your team provisions Chrome Headless Shell outside the default Playwright cache.
 
 Expect **8 runs, 8 matched expectations, 0 harness failures**. The case-level outcomes on each driver are one `PASS`, two `FAIL`, and one `UNKNOWN`. Look for `RECORD_CONTRADICTED` in the missing-write case even though the visible “Booked” assertion passed. Share platform, browser version, scenario, and the relevant sanitized records from `qa-results/demo/runs.jsonl` if anything differs.

@@ -89,11 +89,16 @@ export PWB_CHROMIUM="$browser_cache/chromium_headless_shell-1255/$browser_folder
 "$PWB_CHROMIUM" --version
 ```
 
-The browser version output should include `159.0.8154.6`. On Linux, use `node node_modules/playwright-core/cli.js install-deps --dry-run chromium-headless-shell` to check for missing browser system packages. The Linux binary requires glibc 2.34 or newer. Keep Chromium sandboxing enabled and run as a non-root user: Chromium refuses to start its sandbox as root. The Ubuntu verification used a path-specific AppArmor profile to allow the pinned executable to create its user namespace.
+The browser version output should include `159.0.8154.6`. On Linux, use `node node_modules/playwright-core/cli.js install-deps --dry-run chromium-headless-shell` to check for missing browser system packages. The Linux binary requires glibc 2.34 or newer. Keep Chromium sandboxing enabled and run as a non-root user: Chromium refuses to start its sandbox as root. On Ubuntu 23.10 or newer, AppArmor stops Chromium from creating its sandbox and the run ends in `BROWSER_LAUNCH_FAILED`. The supplied [profile](../linux/bloodright-chromium.apparmor) allows it for the pinned browser in the default Playwright cache only. If you keep the browser elsewhere, edit the path in the profile first.
+
+```bash
+sudo cp linux/bloodright-chromium.apparmor /etc/apparmor.d/bloodright-chromium
+sudo apparmor_parser -r /etc/apparmor.d/bloodright-chromium
+```
 
 ### Build from source
 
-Use Bash, Clang, Python 3, `curl`, `tar`, and `shasum`. The build script fetches Blood 0.0.27 when needed, checks its SHA-256, and builds the native release executable.
+Use Bash, Clang 16 or newer, Python 3, `curl`, `tar`, and `shasum`. The build script fetches Blood 0.0.27 when needed, checks its SHA-256, and builds the native release executable. Ubuntu 22.04 ships an older Clang. Install a newer one and set `BLOOD_CC` to its path.
 
 ```bash
 bash scripts/build.sh

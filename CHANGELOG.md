@@ -26,6 +26,7 @@ Fixes from QA of `0.1.0-rc.1`. Where the Playwright reference had the same bug, 
 
 ### Added
 
+- An AppArmor profile and instructions for Ubuntu 23.10 and newer.
 - A macOS arm64 package, built and tested on an Apple M4 Pro.
 - The Apache License 2.0, with third-party notices in each package.
 - A seccomp profile and instructions for Docker.

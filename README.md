@@ -71,7 +71,14 @@ You should see `"runs": 4`, `"passed": 4` and `"failures": 0`. The demo passes w
 ![Checking the download, unpacking Bloodright and printing its version on Linux.](assets/bloodright-install.gif)
 
 - **On a Mac,** use the commands above rather than downloading in a web browser. The program isn't notarized by Apple yet, so macOS may block a browser download.
-- **On Linux,** if the browser won't start, see [browser setup](docs/GUIDE.md#set-up-the-browser-and-test-harness) or [Docker](docs/GUIDE.md#run-in-docker).
+- **On Ubuntu 23.10 or newer,** the system blocks the test browser's sandbox until you allow it. Run this once from the `bloodright` folder:
+
+  ```bash
+  sudo cp linux/bloodright-chromium.apparmor /etc/apparmor.d/bloodright-chromium
+  sudo apparmor_parser -r /etc/apparmor.d/bloodright-chromium
+  ```
+
+- **If the browser still won't start on Linux,** see [browser setup](docs/GUIDE.md#set-up-the-browser-and-test-harness) or [Docker](docs/GUIDE.md#run-in-docker).
 
 ## What a test looks like
 

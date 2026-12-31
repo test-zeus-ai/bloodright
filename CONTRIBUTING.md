@@ -10,7 +10,7 @@ For a security problem, follow [SECURITY.md](SECURITY.md) instead.
 
 ## Make a change
 
-You need Bash, Clang, Python 3, `curl` and Node.js 22 or newer.
+You need Bash, Clang 16 or newer, Python 3, `curl` and Node.js 22 or newer.
 
 ```bash
 bash scripts/test.sh smoke

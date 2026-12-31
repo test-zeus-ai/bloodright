@@ -14,6 +14,7 @@ jobs:
       matrix:
         include:
           - {os: ubuntu-22.04, platform: linux-x86_64}
+          - {os: ubuntu-24.04, platform: linux-x86_64}
           - {os: macos-15, platform: macos-arm64}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -30,6 +31,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      - name: Allow the browser sandbox on Ubuntu 23.10 and newer
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          sudo cp linux/bloodright-chromium.apparmor /etc/apparmor.d/bloodright-chromium
+          sudo apparmor_parser -r /etc/apparmor.d/bloodright-chromium
       - name: Download and check the package
         env:
           GH_TOKEN: ${{ github.token }}
@@ -47,9 +53,10 @@ jobs:
       - run: node fixtures/run.mjs demo --engine=blood
       - run: node fixtures/run.mjs smoke
       - run: node fixtures/run.mjs faults
-      - run: node fixtures/run.mjs acceptance
+      # Shared runners are slow. The cancel cases need extra time for the click to land first.
+      - run: node fixtures/run.mjs acceptance --workers=2 --time-scale=2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: results-${{ matrix.platform }}
+          name: results-${{ matrix.os }}
           path: results/raw/

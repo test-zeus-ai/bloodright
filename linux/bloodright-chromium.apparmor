@@ -1,0 +1,9 @@
+# Lets the pinned test browser build its own sandbox on Ubuntu 23.10 and newer.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bloodright-chromium /home/*/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell flags=(unconfined) {
+  userns,
+
+  include if exists <local/bloodright-chromium>
+}

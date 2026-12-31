@@ -10,8 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Ubuntu 24.04 blocks Chromium's sandbox without an extra AppArmor profile.
-        os: [ubuntu-22.04, macos-15]
+        os: [ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -21,6 +20,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      - name: Allow the browser sandbox on Ubuntu 23.10 and newer
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          sudo cp linux/bloodright-chromium.apparmor /etc/apparmor.d/bloodright-chromium
+          sudo apparmor_parser -r /etc/apparmor.d/bloodright-chromium
       - run: bash scripts/build.sh
       - run: .toolchain/*/blood test --offline
       - run: bash scripts/test.sh smoke
