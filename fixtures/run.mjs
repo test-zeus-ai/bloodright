@@ -61,7 +61,7 @@ const childSignal = () => {
 process.on('SIGINT', childSignal);
 process.on('SIGTERM', childSignal);
 
-function collect(driver, path, env, item) {
+function collect(driver, path, env, item, observed) {
   const [program, args] = engines[driver];
   return new Promise(resolveResult => {
     const began = performance.now();
@@ -83,7 +83,14 @@ function collect(driver, path, env, item) {
           const event = JSON.parse(line);
           if ([event.phase, event.reason].join(':') === item.cancel) {
             cancelled = true;
-            cancelTimer = setTimeout(() => child.kill('SIGTERM'), scaled(item.cancelDelay ?? 25));
+            // On a slow machine the page can receive the click well after the driver announces it.
+            const giveUp = performance.now() + scaled(2500);
+            const cancelWhenReceived = () => {
+              if (observed.events.length >= item.events.length || performance.now() > giveUp) {
+                cancelTimer = setTimeout(() => child.kill('SIGTERM'), scaled(item.cancelDelay ?? 25));
+              } else cancelTimer = setTimeout(cancelWhenReceived, 5);
+            };
+            cancelWhenReceived();
             break;
           }
         } catch { /* A malformed record is scored below. */ }
@@ -116,7 +123,7 @@ async function execute(driver, item, label, batch = 0, pair = 0, warmup = false)
   const observed = fixture.add(runId, item.scenario);
   const planPath = join(directory, 'plan.json');
   const plan = {schema: 'pwb.plan/1', runId, timeoutMs: 10000,
-    steps: [{op: 'goto', url: fixture.origin + '/cases/' + runId, timeoutMs: 3500}, ...item.steps]};
+    steps: [{op: 'goto', url: fixture.origin + '/cases/' + runId, timeoutMs: 3500}, ...item.steps.map(step => ({...step}))]};
   if (item.verify) plan.verify = {fixture: 'bookings', key: runId, count: 1, name: 'Fixture Customer'};
   item.alter?.(plan);
   if (timeScale !== 1 && !item.invalid) {
@@ -126,7 +133,7 @@ async function execute(driver, item, label, batch = 0, pair = 0, warmup = false)
   writeFileSync(planPath, item.raw ?? JSON.stringify(plan), {mode: 0o600});
   const env = {...process.env, PWB_ORIGIN: fixture.origin, PWB_CHROMIUM: item.chromium ?? chromium,
     PWB_PROFILE_ROOT: profiles, PWB_ARTIFACT_DIR: artifacts, PWB_VERIFIER_DIR: ledger};
-  const captured = await collect(driver, planPath, env, item);
+  const captured = await collect(driver, planPath, env, item, observed);
   if (JSON.stringify(observed.events) !== JSON.stringify(item.events) && !item.invalid) {
     await delay(35);
   }

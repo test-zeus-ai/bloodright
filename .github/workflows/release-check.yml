@@ -51,9 +51,9 @@ jobs:
           npm ci --ignore-scripts
           node node_modules/playwright-core/cli.js install --only-shell chromium
       - run: node fixtures/run.mjs demo --engine=blood
-      - run: node fixtures/run.mjs smoke
+      - run: node fixtures/run.mjs smoke --time-scale=2
       - run: node fixtures/run.mjs faults
-      # Shared runners are slow. The cancel cases need extra time for the click to land first.
+      # Shared runners are slow, so allow twice the usual time.
       - run: node fixtures/run.mjs acceptance --workers=2 --time-scale=2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()

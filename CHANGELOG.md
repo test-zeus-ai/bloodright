@@ -15,6 +15,7 @@ Fixes from QA of `0.1.0-rc.1`. Where the Playwright reference had the same bug, 
 - **Launch failures:** the event now carries the browser's own message, and the booking ledger is not used up.
 - **Older Linux:** the binary now starts on glibc 2.34 and 2.35, as documented. It needed 2.36, which ruled out Ubuntu 22.04 and RHEL 9.
 - **Signals:** `SIGHUP` cleans up the browser and profile. `nohup` still works.
+- **Harness:** `--time-scale` no longer compounds when a suite repeats its cases, and the cancelled-click case waits for the page to receive the click.
 - **Harness:** misspelled options and unknown scenarios are errors. They used to be ignored.
 
 ### Changed
