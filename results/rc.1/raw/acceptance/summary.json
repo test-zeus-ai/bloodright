@@ -1,0 +1,30 @@
+{
+  "mode": "acceptance",
+  "platform": "darwin",
+  "arch": "arm64",
+  "runs": 762,
+  "passed": 762,
+  "failures": 0,
+  "stopped": false,
+  "verdicts": {
+    "PASS": 196,
+    "FAIL": 488,
+    "UNKNOWN": 4,
+    "ERROR": 60,
+    "UNSUPPORTED": 4,
+    "INVALID": 10
+  },
+  "byDriver": {
+    "blood": {
+      "runs": 381,
+      "failed": 0
+    },
+    "playwright": {
+      "runs": 381,
+      "failed": 0
+    }
+  },
+  "batches": [],
+  "chromium": "chrome-headless-shell",
+  "orphanProcesses": []
+}

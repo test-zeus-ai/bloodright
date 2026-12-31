@@ -1,0 +1,174 @@
+namespace pwb
+
+pub struct Settings {
+    origin: str
+    browser: str
+    profiles: str
+    artifacts: str
+    verifier: str
+}
+
+pub fn settings() -> Settings needs { std.sys.Env } {
+    Settings {
+        origin: env("PWB_ORIGIN", "http://127.0.0.1:8400"),
+        browser: env("PWB_CHROMIUM", ""),
+        profiles: env("PWB_PROFILE_ROOT", env("TMPDIR", "/tmp")),
+        artifacts: env("PWB_ARTIFACT_DIR", ""),
+        verifier: env("PWB_VERIFIER_DIR", ""),
+    }
+}
+
+pub fn preflight(plan: Plan, config: Settings) -> str {
+    if !fixture_origin(config.origin) { return "INVALID_ORIGIN" }
+    if !config.browser.starts_with("/") || !config.profiles.starts_with("/") ||
+        (config.verifier != "" && !config.verifier.starts_with("/")) ||
+        (config.artifacts != "" && !config.artifacts.starts_with("/")) {
+        return "INVALID_LOCAL_PATH"
+    }
+    for step in plan.steps {
+        if step.op == "screenshot" && config.artifacts == "" { return "ARTIFACT_DIRECTORY_REQUIRED" }
+    }
+    validate_plan(plan, config.origin, config.verifier)
+}
+
+pub fn run_steps(mut t: Transport, mut p: Page, mut r: Report, plan: Plan, config: Settings, end: u64)
+    -> Outcome needs { Native, std.sys.Stdio } fails { DriverError } {
+    start_page(mut t, mut p, end)?
+    preflight_selectors(mut t, mut p, plan, end)?
+    // Claim the ledger only once the browser works, so a failed launch can be corrected and rerun.
+    if plan.verify.is_some() && !claim(plan.runId, config.verifier) { fail DriverError { reason: "FIXTURE_NOT_FRESH" } }
+    let secrets = Vec<str>.new()
+    for step in plan.steps {
+        if step.op == "fill" && string(step.value) != "" { secrets.push(string(step.value)) }
+    }
+    for step in plan.steps {
+        r.step += 1
+        r.delivery = "NONE"
+        emit(mut r, "step", "STARTED", step.op, "")
+        let specific = deadline(step.timeoutMs.unwrap_or(5000))
+        let stop = if specific < end { specific } else { end }
+        if step.op == "goto" {
+            let milestone = if step.waitUntil.is_some() { string(step.waitUntil) } else { "domcontentloaded" }
+            goto(mut t, mut p, string(step.url), milestone, config.origin, stop)?
+            emit(mut r, "step", "PASS", "NAVIGATION_READY", take_dialogs(mut p))
+        } else if step.op == "screenshot" {
+            if !scoped_url(p.url, config.origin) { fail DriverError { reason: "UNSUPPORTED_REDIRECT" } }
+            let name = string(step.name)
+            screenshot(mut t, mut p, "${config.artifacts}/${name}.png", secrets, stop)?
+            emit(mut r, "step", "PASS", "PNG_SAVED", "${name}.png")
+        } else {
+            let assertion = step.op == "expectVisibleText" || step.op == "expectValue"
+            let action = step.op == "click" || step.op == "fill"
+            let op = if step.op == "fill" { "fillReady" } else if step.op == "click" { "clickReady" } else { step.op.clone() }
+            let target = wait_target(mut t, mut p, step, op, config.origin, stop)?
+            let touched = false
+            while action && target.state == "READY" {
+                if !touched {
+                    touched = true
+                    r.possible = true
+                    r.delivery = "POSSIBLE"
+                    let id = target.id
+                    emit(mut r, "dispatch", "STARTED", step.op, "target=${id}")
+                }
+                if prepare(mut t, mut p, step, target, stop)? {
+                    if step.op == "fill" { break }
+                    if click(mut t, mut p, step, target, config.origin, stop)? { break }
+                }
+                target = wait_target(mut t, mut p, step, op, config.origin, stop)?
+            }
+            if target.state != "READY" {
+                let reason = if target.state == "STRICT_LOCATOR" || target.state == "INVALID_SELECTOR" {
+                    target.state.clone()
+                } else if assertion { "ASSERTION_TIMEOUT" } else { "ACTION_TIMEOUT" }
+                // A hover or focus already reached the page, so its effects cannot be ruled out.
+                let result = if touched { "UNKNOWN" } else { "FAIL" }
+                emit(mut r, "step", result, reason, target.state)
+                return Outcome { result, reason }
+            }
+            if action {
+                if step.op == "fill" { fill(mut t, mut p, step, target, stop)? }
+                r.delivery = "CONFIRMED"
+            }
+            let detail = if step.op == "readText" { scrub(target.value, secrets) } else { take_dialogs(mut p) }
+            emit(mut r, "step", "PASS", "STEP_COMPLETE", detail)
+        }
+    }
+    Outcome {}
+}
+
+pub fn take_dialogs(mut p: Page) -> str {
+    let seen = p.dialogs.clone()
+    p.dialogs = ""
+    seen
+}
+
+pub fn run(plan: Plan, config: Settings, start: u64) -> i32 needs { Native, std.sys.Stdio } {
+    let r = Report { id: plan.runId.clone(), start }
+    let validation = preflight(plan, config)
+    if validation != "" {
+        let result = if unsupported(validation) { "UNSUPPORTED" } else { "INVALID" }
+        emit(mut r, "terminal", result, validation, "")
+        return exit_code(result, validation)
+    }
+    for step in plan.steps {
+        if step.op == "screenshot" {
+            let folder = config.artifacts
+            let name = string(step.name)
+            let path = std.bytes.of_str("${folder}/${name}.png")
+            let state = Native.can_create(path.view_of())
+            if state != 0 {
+                emit(mut r, "terminal", "INVALID", if state == 1 { "ARTIFACT_EXISTS" } else { "ARTIFACT_DIRECTORY_UNAVAILABLE" }, "${name}.png")
+                return 2
+            }
+        }
+    }
+    if plan.verify.is_some() && !fresh(plan.runId, config.verifier) {
+        emit(mut r, "terminal", "INVALID", "FIXTURE_NOT_FRESH", "")
+        return 2
+    }
+    emit(mut r, "run", "STARTED", "ENGINE_SELECTED", BROWSER_VERSION)
+    let t = transport()
+    let p = Page {}
+    let program = std.bytes.of_str(config.browser)
+    let profiles = std.bytes.of_str(config.profiles)
+    let end = start + plan.timeoutMs
+    let spawned = if Native.init() == 0 { Native.spawn(program.view_of(), profiles.view_of()) } else { -1 }
+    if spawned != 0 {
+        let reason = if spawned == -2 { "CLEANUP_FAILED" } else { "BROWSER_LAUNCH_FAILED" }
+        emit(mut r, "terminal", "ERROR", reason, launch_error())
+        return exit_code("ERROR", reason)
+    }
+    let outcome = run_steps(mut t, mut p, mut r, plan, config, end) catch {
+        DriverError { reason } => {
+            let result = if r.delivery == "POSSIBLE" { "UNKNOWN" }
+                else if reason == "INVALID_SELECTOR" || reason == "FIXTURE_NOT_FRESH" { "INVALID" }
+                else if unsupported(reason) { "UNSUPPORTED" }
+                else if reason == "NAVIGATION_HTTP" || reason == "NAVIGATION_NETWORK" { "FAIL" }
+                else { "ERROR" }
+            emit(mut r, "step", result, reason, if reason == "BROWSER_LAUNCH_FAILED" { launch_error() } else { "" })
+            Outcome { result, reason }
+        }
+    }
+    if r.possible && plan.verify.is_some() {
+        if plan.verify is .Some(check) {
+            let verified = verify(mut r, check, config.verifier, end)
+            if outcome.result == "PASS" || outcome.result == "UNKNOWN" && verified.result == "FAIL" &&
+                outcome.reason != "CANCELLED" && outcome.reason != "BROWSER_LOSS" && outcome.reason != "TIMEOUT" {
+                outcome = verified
+            }
+        }
+    } else if outcome.result == "PASS" && plan.verify.is_some() {
+        outcome = Outcome { result: "FAIL", reason: "NO_MUTATION_OBSERVED" }
+    }
+    if r.possible && Native.cancelled() == 0 { settle_writes(mut t, mut p) catch { _ => {} } }
+    close_page(mut t, mut p)
+    let cleanup = Native.cleanup()
+    emit(mut r, "cleanup", if cleanup == 0 { "PASS" } else { "ERROR" },
+        if cleanup == 0 { "RESOURCES_CLOSED" } else { "CLEANUP_FAILED" }, "")
+    if cleanup != 0 { outcome = Outcome { result: "ERROR", reason: "CLEANUP_FAILED" } }
+    if Native.cancelled() != 0 && outcome.result == "PASS" {
+        outcome = Outcome { result: if r.possible { "UNKNOWN" } else { "ERROR" }, reason: "CANCELLED" }
+    }
+    emit(mut r, "terminal", outcome.result, outcome.reason, "")
+    exit_code(outcome.result, outcome.reason)
+}

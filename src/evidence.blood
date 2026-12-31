@@ -1,0 +1,139 @@
+namespace pwb
+
+@derive(std.Json)
+pub struct Record {
+    schema: str = "pwb.event/1"
+    engine: str = "blood"
+    runId: str
+    sequence: u64
+    step: u64
+    phase: str
+    elapsedMs: u64
+    delivery: str
+    attempt: u64 = 1
+    result: str
+    reason: str
+    evidence: str = ""
+}
+
+pub struct Report {
+    id: str
+    start: u64
+    sequence: u64 = 0
+    step: u64 = 0
+    delivery: str = "NONE"
+    possible: bool = false
+}
+
+pub fn output(text: str) needs { std.sys.Stdio } {
+    let line = std.bytes.of_str("${text}\n")
+    let _ = std.sys.Stdio.write_out_or_broken_pipe(line.view_of()) ?? false
+}
+
+pub fn emit(mut r: Report, phase: str, result: str, reason: str, evidence: str) needs { std.sys.Stdio } {
+    r.sequence += 1
+    output(std.json.encode(Record {
+        runId: r.id.clone(), sequence: r.sequence, step: r.step, elapsedMs: now_ms() - r.start,
+        phase: phase.clone(), delivery: r.delivery.clone(), result: result.clone(),
+        reason: reason.clone(), evidence: evidence.clone(),
+    }))
+}
+
+pub struct Outcome {
+    result: str = "PASS"
+    reason: str = "COMPLETE"
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Ledger {
+    schema: str
+    runId: str
+    available: bool
+    settled: bool
+    count: u64
+    names: Vec<str>
+}
+
+pub fn ledger(dir: str, run: str) -> Option<Ledger> needs { Native } {
+    let body = bounded_file("${dir}/${run}.json", 65536)
+    let record = std.json.decode<Ledger>(body) catch { _ => return .None }
+    if record.schema != "pwb.bookings/1" || record.runId != run || record.count != record.names.len() {
+        return .None
+    }
+    .Some(record)
+}
+
+pub fn fresh(run: str, dir: str) -> bool needs { Native } {
+    if ledger(dir, run) is .Some(initial) {
+        return !initial.settled && initial.available && initial.count == 0
+    }
+    false
+}
+
+pub fn claim(run: str, dir: str) -> bool needs { Native } {
+    if fresh(run, dir) {
+        let path = std.bytes.of_str("${dir}/${run}.lease")
+        let bytes = std.bytes.of_str("pwb.bookings/1\n")
+        return Native.save(path.view_of(), bytes.view_of()) == 0
+    }
+    false
+}
+
+pub fn verify(mut r: Report, wanted: Verification, dir: str, end: u64) -> Outcome
+    needs { Native, std.sys.Stdio } {
+    let window = deadline(500)
+    let stop = if window < end { window } else { end }
+    loop {
+        if ledger(dir, wanted.key) is .Some(observed) {
+            if !observed.available { break }
+            if observed.settled {
+                let match_fields = match wanted.name {
+                    .Some(name) => observed.names.len() == 1 && observed.names[0] == name,
+                    .None => true,
+                }
+                let count = observed.count
+                let expected = wanted.count
+                let evidence = "count=${count};expected=${expected}"
+                if count == expected && match_fields {
+                    emit(mut r, "verify", "PASS", "RECORD_CONFIRMED", evidence)
+                    return Outcome {}
+                }
+                emit(mut r, "verify", "FAIL", "RECORD_CONTRADICTED", evidence)
+                return Outcome { result: "FAIL", reason: "RECORD_CONTRADICTED" }
+            }
+        }
+        if millis_left(stop) == 0 || Native.cancelled() != 0 { break }
+        Native.pause(10)
+    }
+    emit(mut r, "verify", "UNKNOWN", "VERIFIER_UNAVAILABLE", "")
+    Outcome { result: "UNKNOWN", reason: "VERIFIER_UNAVAILABLE" }
+}
+
+pub fn scrub(value: str, secrets: Vec<str>) -> str {
+    let clean = value.clone()
+    let limit: u64 = 16385
+    loop {
+        let size: u64 = 0
+        for secret in secrets { if secret.len() < limit && secret.len() > size { size = secret.len() } }
+        if size == 0 { break }
+        for secret in secrets { if secret.len() == size { clean = std.text.replace(clean, secret, "[redacted]") } }
+        limit = size
+    }
+    clean
+}
+
+pub fn unsupported(reason: str) -> bool { reason.starts_with("UNSUPPORTED_") }
+
+pub fn exit_code(result: str, reason: str) -> i32 {
+    if reason == "CLEANUP_FAILED" { return 9 }
+    if reason == "BROWSER_LOSS" { return 8 }
+    if reason == "CANCELLED" { return 7 }
+    if reason == "TIMEOUT" || reason == "ACTION_TIMEOUT" || reason == "ASSERTION_TIMEOUT" { return 6 }
+    if result == "PASS" { 0 }
+    else if result == "FAIL" { 1 }
+    else if result == "INVALID" { 2 }
+    else if result == "UNSUPPORTED" { 3 }
+    else if result == "UNKNOWN" { 4 }
+    else { 5 }
+}

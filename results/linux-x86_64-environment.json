@@ -1,0 +1,18 @@
+{
+  "version": "0.1.0-rc.2",
+  "startedAtUtc": "2026-12-31T12:06:44.856Z",
+  "host": {
+    "os": "linux 6.18.44-fc-v5796",
+    "arch": "x64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4
+  },
+  "node": "v22.24.0",
+  "blood": "0.0.27",
+  "playwrightCore": "1.65.1",
+  "chromium": "159.0.8154.6",
+  "binarySha256": "2fe2b53e0265923828f665ee2527a0b2ba9002a1c952e961ffda53519526791e",
+  "helperSha256": "2ba0a99d46a497dac5ae9b064f6043d12af30541a917f695bf677cb47c049775",
+  "lockfileSha256": "3e2fa0bf3acbfff8925e0a7f9b1ab502fe773316567e78bc07d13451ddd267a1",
+  "benchmarkManifestSha256": "7d3b905712ea3c34f8a0518e931edc38ad8a3386211ac2919fcf5d6618dc3ad3"
+}

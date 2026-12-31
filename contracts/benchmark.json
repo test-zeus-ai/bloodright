@@ -1,0 +1,16 @@
+{
+  "schema": "pwb.benchmark/1",
+  "question": "How long does one verified booking take from a fresh process?",
+  "host": "Same host for both arms, recorded in results/<platform>-environment.json, one active benchmark job",
+  "browser": "Chromium Headless Shell 159.0.8154.6, sandbox enabled, platform default cache",
+  "blood": "0.0.27, release build, size optimization",
+  "reference": "Playwright Core 1.65.1, default public locator auto-waiting",
+  "workload": "Fresh process, browser, profile, context and page. Navigate to one local fixture, fill one field, click once, assert Booked, verify one independent exact-name record, then clean up.",
+  "batchCount": 3,
+  "measuredPairsPerBatch": 100,
+  "warmupPairsPerBatch": 10,
+  "order": "One independent fixture ID per job, two adjacent randomized arms per pair, deterministic seed 39119 × batch + 7907 × pair",
+  "artifacts": "JSONL evidence for both arms; screenshot and tracing disabled",
+  "latency": "Monotonic wall time from child spawn to close, nearest-rank p50 and p95. Record navigation-ready time separately.",
+  "gate": "Every measured job matches fixture and cleanup. Blood p95 ≤ 0.75 × Playwright p95 independently in all three batches. The upper end of the 95% paired bootstrap interval (2,000 deterministic resamples) also stays at or below 0.75."
+}

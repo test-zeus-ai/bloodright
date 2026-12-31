@@ -1,0 +1,101 @@
+{
+  "mode": "benchmark",
+  "platform": "darwin",
+  "arch": "arm64",
+  "timeScale": 1,
+  "runs": 660,
+  "passed": 660,
+  "failures": 0,
+  "stopped": false,
+  "verdicts": {
+    "PASS": 660,
+    "FAIL": 0,
+    "UNKNOWN": 0,
+    "ERROR": 0,
+    "UNSUPPORTED": 0,
+    "INVALID": 0
+  },
+  "byDriver": {
+    "blood": {
+      "runs": 330,
+      "failed": 0
+    },
+    "playwright": {
+      "runs": 330,
+      "failed": 0
+    }
+  },
+  "batches": [
+    {
+      "batch": 1,
+      "blood": {
+        "runs": 100,
+        "passed": 100,
+        "p50Ms": 225.3018329999977,
+        "p95Ms": 235.43083299999853,
+        "navigationP95Ms": 121
+      },
+      "playwright": {
+        "runs": 100,
+        "passed": 100,
+        "p50Ms": 349.061916000006,
+        "p95Ms": 361.6005409999998,
+        "navigationP95Ms": 230
+      },
+      "ratio": 0.6510798693744174,
+      "interval95": [
+        0.5713046652965953,
+        0.6919710157989357
+      ],
+      "gatePassed": true
+    },
+    {
+      "batch": 2,
+      "blood": {
+        "runs": 100,
+        "passed": 100,
+        "p50Ms": 224.9481250000099,
+        "p95Ms": 231.54266700000153,
+        "navigationP95Ms": 120
+      },
+      "playwright": {
+        "runs": 100,
+        "passed": 100,
+        "p50Ms": 349.7813749999914,
+        "p95Ms": 354.8665409999958,
+        "navigationP95Ms": 230
+      },
+      "ratio": 0.652478157978845,
+      "interval95": [
+        0.6472316898526965,
+        0.6574690382485656
+      ],
+      "gatePassed": true
+    },
+    {
+      "batch": 3,
+      "blood": {
+        "runs": 100,
+        "passed": 100,
+        "p50Ms": 225.89641700001084,
+        "p95Ms": 231.48741700002574,
+        "navigationP95Ms": 121
+      },
+      "playwright": {
+        "runs": 100,
+        "passed": 100,
+        "p50Ms": 350.7021250000107,
+        "p95Ms": 357.0647079999908,
+        "navigationP95Ms": 232
+      },
+      "ratio": 0.6483066285006014,
+      "interval95": [
+        0.6404557497274068,
+        0.6516612582577928
+      ],
+      "gatePassed": true
+    }
+  ],
+  "chromium": "chrome-headless-shell",
+  "orphanProcesses": []
+}

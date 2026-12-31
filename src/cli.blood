@@ -1,0 +1,38 @@
+namespace pwb
+
+pub fn main() {
+    provide { Native, std.sys.Host } {
+        let start = now_ms()
+        let command = std.sys.Env.arg(0).unwrap_or("")
+        if command == "--version" {
+            output("pwb 0.1.0-rc.2 (Blood 0.0.27)")
+            return
+        }
+        if command == "capabilities" {
+            output("{\"engine\":\"blood\",\"plan\":\"pwb.plan/1\",\"events\":\"pwb.event/1\",\"browser\":\"159.0.8154.6\",\"scope\":\"loopback-chromium\",\"ops\":[\"goto\",\"fill\",\"click\",\"readText\",\"expectVisibleText\",\"expectValue\",\"screenshot\"]}")
+            return
+        }
+        if command != "run" || std.sys.Env.arg(2).is_some() {
+            std.sys.Stdio.eprintln("Usage: pwb run /absolute/plan.json | pwb capabilities | pwb --version")
+            Native.exit(2)
+            return
+        }
+        let path = std.sys.Env.arg(1).unwrap_or("")
+        let source = read_bounded(path, 262144)
+        if source.is_none() {
+            let unreadable = Report { id: "", start }
+            emit(mut unreadable, "terminal", "INVALID", "PLAN_FILE_UNREADABLE", "")
+            Native.exit(2)
+            return
+        }
+        let text = source.unwrap_or("")
+        // The schema has no nullable field. An empty document fails to decode.
+        let plan = std.json.decode<Plan>(if has_null(text) { "" } else { text }) catch { _ => {
+            let invalid = Report { id: "", start }
+            emit(mut invalid, "terminal", "INVALID", "INVALID_PLAN_JSON", "")
+            Native.exit(2)
+            return
+        } }
+        Native.exit(run(plan, settings(), start))
+    }
+}

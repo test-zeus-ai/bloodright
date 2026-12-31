@@ -1,0 +1,10 @@
+{
+  "schema": "pwb.plan/1", "runId": "case-042",
+  "steps": [
+    {"op":"goto", "url":"http://127.0.0.1:8400/booking"},
+    {"op":"fill", "css":"#name", "value":"Robin"},
+    {"op":"click", "css":"#confirm", "timeoutMs":5000},
+    {"op":"expectVisibleText", "css":"#result", "text":"Booked"}
+  ],
+  "verify": {"fixture":"bookings", "key":"case-042", "count":1}
+}

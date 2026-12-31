@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PWB event v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "pwb.event/1"
+    },
+    "engine": {
+      "enum": [
+        "blood",
+        "playwright"
+      ]
+    },
+    "runId": {
+      "type": "string"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "step": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "phase": {
+      "enum": [
+        "run",
+        "step",
+        "dispatch",
+        "verify",
+        "cleanup",
+        "terminal"
+      ]
+    },
+    "elapsedMs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "delivery": {
+      "enum": [
+        "NONE",
+        "POSSIBLE",
+        "CONFIRMED"
+      ]
+    },
+    "attempt": {
+      "const": 1
+    },
+    "result": {
+      "enum": [
+        "STARTED",
+        "PASS",
+        "FAIL",
+        "UNKNOWN",
+        "ERROR",
+        "INVALID",
+        "UNSUPPORTED"
+      ]
+    },
+    "reason": {
+      "type": "string"
+    },
+    "evidence": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "engine",
+    "runId",
+    "sequence",
+    "step",
+    "phase",
+    "elapsedMs",
+    "delivery",
+    "attempt",
+    "result",
+    "reason",
+    "evidence"
+  ]
+}

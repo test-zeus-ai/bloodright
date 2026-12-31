@@ -1,0 +1,390 @@
+namespace pwb
+
+pub const WORLD: str = "pwb_v1"
+pub const BROWSER_VERSION: str = "159.0.8154.6"
+pub const MAX_FRAME: u64 = 16777216
+
+pub struct DriverError { reason: str }
+
+pub fn now_ms() -> u64 { std.perf.now_ns() / 1000000 }
+
+pub fn deadline(limit: u64) -> u64 { now_ms() + limit }
+
+pub fn millis_left(end: u64) -> i32 {
+    let now = now_ms()
+    if end <= now { 0 } else if end - now > 60000 { 60000 } else { (end - now).to_i32() }
+}
+
+pub fn budget(end: u64) -> i32 needs { Native } fails { DriverError } {
+    if Native.cancelled() != 0 { fail DriverError { reason: "CANCELLED" } }
+    let left = millis_left(end)
+    if left == 0 { fail DriverError { reason: "TIMEOUT" } }
+    left
+}
+
+pub fn json_field(source: str, key: str) -> str {
+    let bytes = std.bytes.of_str(source)
+    let cursor = std.json.Cursor.new(bytes.view_of())
+    let field = cursor.field(key) catch { _ => return "" }
+    let raw = field.raw() catch { _ => return "" }
+    std.text.from_utf8_slice(raw) ?? ""
+}
+
+pub fn json_str(source: str, key: str) -> str {
+    let bytes = std.bytes.of_str(source)
+    std.json.Cursor.new(bytes.view_of()).str_or(key, "") ?? ""
+}
+
+pub fn json_num(source: str, key: str) -> u64 {
+    let bytes = std.bytes.of_str(source)
+    std.json.Cursor.new(bytes.view_of()).u64_or(key, 0) ?? 0
+}
+
+pub struct Transport {
+    bytes: std.bytes.Bytes
+    scan: u64 = 0
+    consumed: u64 = 0
+    last_id: u64 = 0
+}
+
+pub fn transport() -> Transport { Transport { bytes: std.bytes.Bytes.with_capacity(65536) } }
+
+pub fn frame_append(mut t: Transport, chunk: [u8]) fails { DriverError } {
+    if t.consumed > 0 {
+        let size = t.bytes.len() - t.consumed
+        t.bytes.copy_within(0, t.consumed, size)
+        t.bytes.truncate(size)
+        t.scan -= t.consumed
+        t.consumed = 0
+    }
+    if t.bytes.len() + chunk.len > MAX_FRAME + 16384 {
+        fail DriverError { reason: "CDP_FRAME_LIMIT" }
+    }
+    t.bytes.push_bytes(chunk)
+}
+
+pub fn frame_next(mut t: Transport) -> Option<str> fails { DriverError } {
+    while t.scan < t.bytes.len() {
+        if t.scan - t.consumed >= MAX_FRAME { fail DriverError { reason: "CDP_FRAME_LIMIT" } }
+        if t.bytes.byte(t.scan) == 0 {
+            let message = t.bytes.to_str_range(t.consumed, t.scan) catch {
+                _ => fail DriverError { reason: "CDP_INVALID_UTF8" }
+            }
+            t.scan += 1
+            t.consumed = t.scan
+            if message == "" { fail DriverError { reason: "CDP_INVALID_FRAME" } }
+            return .Some(message)
+        }
+        t.scan += 1
+    }
+    .None
+}
+
+pub struct Page {
+    session: str = ""
+    target: str = ""
+    context: str = ""
+    frame: str = ""
+    loader: str = ""
+    request: str = ""
+    url: str = ""
+    document: u64 = 0
+    navigation: u64 = 0
+    phase: u64 = 0
+    status: u64 = 0
+    world: u64 = 0
+    receipt: str = ""
+    loading: bool = false
+    pending: bool = false
+    aborted: bool = false
+    dialog: str = ""
+    dialogs: str = ""
+    // Request IDs of writes the page has sent and the server has not answered, as "|id|id|".
+    writes: str = ""
+    network_error: bool = false
+    detached: bool = false
+}
+
+fn sent(mut page: Page, id: str, method: str) {
+    if id == "" || method == "" || method == "GET" || method == "HEAD" || method == "OPTIONS" { return }
+    if page.writes.len() > 8192 || page.writes.contains("|${id}|") { return }
+    let seen = if page.writes == "" { "|" } else { page.writes.clone() }
+    page.writes = "${seen}${id}|"
+}
+
+fn answered(mut page: Page, id: str) {
+    if page.writes == "" { return }
+    let left = std.text.replace(page.writes, "|${id}|", "|")
+    page.writes = if left == "|" { "" } else { left }
+}
+
+pub fn event(mut page: Page, message: str) {
+    let method = json_str(message, "method")
+    let session = json_str(message, "sessionId")
+    if session != "" && session != page.session { return }
+    let p = json_field(message, "params")
+    match method {
+        "Target.detachedFromTarget" => {
+            if json_str(p, "sessionId") == page.session { page.detached = true }
+        },
+        "Inspector.detached" | "Inspector.targetCrashed" => { page.detached = true },
+        "Runtime.bindingCalled" => {
+            if json_str(p, "name") == "pwbReceipt" && json_num(p, "executionContextId") == page.world {
+                page.receipt = json_str(p, "payload")
+            }
+        },
+        "Page.javascriptDialogOpening" => { page.dialog = json_str(p, "type") },
+        "Runtime.executionContextsCleared" => { page.world = 0 },
+        "Runtime.executionContextDestroyed" => {
+            if json_num(p, "executionContextId") == page.world { page.world = 0 }
+        },
+        "Page.frameRequestedNavigation" | "Page.frameStartedNavigating" => {
+            if json_str(p, "frameId") == page.frame { page.loading = true; page.pending = true }
+        },
+        "Page.frameNavigated" => {
+            let frame = json_field(p, "frame")
+            if json_str(frame, "parentId") == "" {
+                page.frame = json_str(frame, "id")
+                page.loader = json_str(frame, "loaderId")
+                page.url = json_str(frame, "url")
+                page.navigation += 1
+                page.document += 1
+                page.phase = 1
+                page.pending = false
+                page.writes = ""
+                page.world = 0
+            }
+        },
+        "Page.navigatedWithinDocument" => {
+            if json_str(p, "frameId") == page.frame {
+                page.url = json_str(p, "url")
+                page.navigation += 1
+                page.phase = 3
+                page.loading = false
+                page.pending = false
+            }
+        },
+        "Page.lifecycleEvent" => {
+            if json_str(p, "frameId") == page.frame && json_str(p, "loaderId") == page.loader {
+                let name = json_str(p, "name")
+                if name == "DOMContentLoaded" && page.phase < 2 { page.phase = 2 }
+                if name == "load" { page.phase = 3; page.loading = false }
+            }
+        },
+        "Network.requestWillBeSent" => {
+            sent(mut page, json_str(p, "requestId"), json_str(json_field(p, "request"), "method"))
+            if json_str(p, "frameId") == page.frame && json_str(p, "type") == "Document" {
+                page.request = json_str(p, "requestId")
+                page.loading = true
+                page.pending = true
+                page.status = 0
+                page.network_error = false
+                page.aborted = false
+            }
+        },
+        "Network.responseReceived" => {
+            answered(mut page, json_str(p, "requestId"))
+            if json_str(p, "requestId") == page.request && json_str(p, "type") == "Document" {
+                page.status = json_num(json_field(p, "response"), "status")
+            }
+        },
+        "Network.loadingFailed" => {
+            answered(mut page, json_str(p, "requestId"))
+            if page.request != "" && json_str(p, "requestId") == page.request {
+                if json_str(p, "errorText") == "net::ERR_ABORTED" { page.aborted = true } else { page.network_error = true }
+                page.loading = false
+                page.pending = false
+            }
+        },
+        _ => {},
+    }
+}
+
+pub fn read_transport(mut t: Transport, left: i32) -> bool needs { Native } fails { DriverError } {
+    let scratch = std.bytes.Bytes.zeroed(16384)
+    let area = scratch.slice_mut(0, 16384)
+    let count = Native.read(mut area, left)
+    if count == -2 { fail DriverError { reason: "CANCELLED" } }
+    if count < 0 { fail DriverError { reason: "BROWSER_LOSS" } }
+    if count == 0 { return false }
+    frame_append(mut t, scratch.view_range(0, count.to_u64()))?
+    true
+}
+
+pub fn write_frame(message: str, end: u64) needs { Native } fails { DriverError } {
+    let bytes = std.bytes.Bytes.new()
+    bytes.push_str(message)
+    bytes.push_byte(0)
+    let offset: u64 = 0
+    while offset < bytes.len() {
+        let left = budget(end)?
+        let count = Native.write(bytes.view_range(offset, bytes.len()), left)
+        if count == -2 { fail DriverError { reason: "CANCELLED" } }
+        if count < 0 { fail DriverError { reason: "BROWSER_LOSS" } }
+        offset += count.to_u64()
+    }
+}
+
+pub fn answer_dialog(mut t: Transport, mut page: Page, end: u64) needs { Native } fails { DriverError } {
+    if page.dialog == "" { return }
+    let accept = if page.dialog == "beforeunload" { "true" } else { "false" }
+    let action = if page.dialog == "beforeunload" { "accepted" } else { "dismissed" }
+    let kind = page.dialog
+    let entry = "dialog=${kind}:${action}"
+    // Bound the evidence if a page opens dialogs in a loop. The text is never recorded.
+    if page.dialogs == "" { page.dialogs = entry }
+    else if page.dialogs.len() < 200 { let seen = page.dialogs; page.dialogs = "${seen};${entry}" }
+    page.dialog = ""
+    t.last_id += 1
+    let id = t.last_id
+    let session = std.json.encode(page.session)
+    write_frame("{\"id\":${id},\"method\":\"Page.handleJavaScriptDialog\",\"params\":{\"accept\":${accept}},\"sessionId\":${session}}", end)?
+}
+
+pub fn call(mut t: Transport, mut page: Page, session: str, method: str, params: str, end: u64) -> str
+    needs { Native } fails { DriverError } {
+    t.last_id += 1
+    let id = t.last_id
+    let session_json = std.json.encode(session)
+    let session_field = if session == "" { "" } else { ",\"sessionId\":${session_json}" }
+    write_frame("{\"id\":${id},\"method\":\"${method}\",\"params\":${params}${session_field}}", end)?
+    let frames: u64 = 0
+    loop {
+        let left = budget(end)?
+        if frame_next(mut t)? is .Some(message) {
+            let reply_id = json_num(message, "id")
+            if reply_id == id && json_str(message, "sessionId") == session {
+                if json_field(message, "error") != "" {
+                    fail DriverError { reason: if page.detached { "BROWSER_LOSS" } else { "CDP_COMMAND_FAILED" } }
+                }
+                let result = json_field(message, "result")
+                if result == "" { fail DriverError { reason: "CDP_INVALID_FRAME" } }
+                return result
+            }
+            if reply_id == 0 {
+                if json_str(message, "method") == "" { fail DriverError { reason: "CDP_INVALID_FRAME" } }
+                event(mut page, message)
+                if page.detached { fail DriverError { reason: "BROWSER_LOSS" } }
+                answer_dialog(mut t, mut page, end)?
+            } else if reply_id > t.last_id || reply_id == id {
+                fail DriverError { reason: "CDP_REPLY_MISMATCH" }
+            }
+            frames += 1
+            if frames > 20000 { fail DriverError { reason: "CDP_EVENT_LIMIT" } }
+        } else {
+            let _ = read_transport(mut t, left)?
+        }
+    }
+}
+
+pub fn page_call(mut t: Transport, mut page: Page, method: str, params: str, end: u64) -> str
+    needs { Native } fails { DriverError } {
+    let session = page.session.clone()
+    call(mut t, mut page, session, method, params, end)?
+}
+
+pub fn pump(mut t: Transport, mut page: Page, wait_until: u64) needs { Native } fails { DriverError } {
+    let count: u64 = 0
+    loop {
+        if Native.cancelled() != 0 { fail DriverError { reason: "CANCELLED" } }
+        if frame_next(mut t)? is .Some(message) {
+            if json_num(message, "id") == 0 {
+                if json_str(message, "method") == "" { fail DriverError { reason: "CDP_INVALID_FRAME" } }
+                event(mut page, message)
+                if page.detached { fail DriverError { reason: "BROWSER_LOSS" } }
+                answer_dialog(mut t, mut page, deadline(1000))?
+            }
+            count += 1
+            if count >= 4096 { fail DriverError { reason: "CDP_EVENT_LIMIT" } }
+        } else {
+            let left = millis_left(wait_until)
+            if !read_transport(mut t, left)? { break }
+        }
+    }
+}
+
+pub fn start_page(mut t: Transport, mut page: Page, end: u64) needs { Native } fails { DriverError } {
+    let version = call(mut t, mut page, "", "Browser.getVersion", "{}", end) catch {
+        DriverError { reason } => fail DriverError {
+            reason: if reason == "BROWSER_LOSS" { "BROWSER_LAUNCH_FAILED" } else { reason }
+        }
+    }
+    if json_str(version, "product") != "Chrome/${BROWSER_VERSION}" &&
+       json_str(version, "product") != "HeadlessChrome/${BROWSER_VERSION}" {
+        fail DriverError { reason: "UNSUPPORTED_BROWSER_VERSION" }
+    }
+    let context = call(mut t, mut page, "", "Target.createBrowserContext", "{\"disposeOnDetach\":true}", end)?
+    page.context = json_str(context, "browserContextId")
+    let ctx = std.json.encode(page.context)
+    let created = call(mut t, mut page, "", "Target.createTarget",
+        "{\"url\":\"about:blank\",\"browserContextId\":${ctx}}", end)?
+    page.target = json_str(created, "targetId")
+    let target = std.json.encode(page.target)
+    let attached = call(mut t, mut page, "", "Target.attachToTarget",
+        "{\"targetId\":${target},\"flatten\":true}", end)?
+    page.session = json_str(attached, "sessionId")
+    if page.session == "" { fail DriverError { reason: "CDP_INVALID_FRAME" } }
+    let _ = page_call(mut t, mut page, "Page.enable", "{}", end)?
+    let _ = page_call(mut t, mut page, "Runtime.enable", "{}", end)?
+    let _ = page_call(mut t, mut page, "Network.enable", "{}", end)?
+    let _ = page_call(mut t, mut page, "Page.setLifecycleEventsEnabled", "{\"enabled\":true}", end)?
+    let _ = page_call(mut t, mut page, "Emulation.setDeviceMetricsOverride",
+        "{\"width\":1280,\"height\":720,\"deviceScaleFactor\":1,\"mobile\":false}", end)?
+    let _ = page_call(mut t, mut page, "Runtime.addBinding",
+        "{\"name\":\"pwbReceipt\",\"executionContextName\":\"pwb_v1\"}", end)?
+    let source = std.json.encode(BROWSER_HELPER)
+    let _ = page_call(mut t, mut page, "Page.addScriptToEvaluateOnNewDocument",
+        "{\"source\":${source},\"worldName\":\"pwb_v1\",\"runImmediately\":true}", end)?
+    let frames = page_call(mut t, mut page, "Page.getFrameTree", "{}", end)?
+    let info = json_field(json_field(frames, "frameTree"), "frame")
+    page.frame = json_str(info, "id")
+    page.loader = json_str(info, "loaderId")
+    page.url = "about:blank"
+    page.phase = 3
+}
+
+pub fn eval(mut t: Transport, mut page: Page, expression: str, end: u64) -> str
+    needs { Native } fails { DriverError } {
+    if page.world == 0 {
+        let frame = std.json.encode(page.frame)
+        let isolated = page_call(mut t, mut page, "Page.createIsolatedWorld",
+            "{\"frameId\":${frame},\"worldName\":\"pwb_v1\"}", end)?
+        page.world = json_num(isolated, "executionContextId")
+    }
+    let context = page.world
+    let js = std.json.encode(expression)
+    let result = page_call(mut t, mut page, "Runtime.evaluate",
+        "{\"expression\":${js},\"contextId\":${context},\"awaitPromise\":true,\"returnByValue\":true}", end)?
+    if json_field(result, "exceptionDetails") != "" {
+        fail DriverError { reason: "BROWSER_HELPER_ERROR" }
+    }
+    json_field(json_field(result, "result"), "value")
+}
+
+// A click passes as soon as its target receives it. Give writes it started a chance to reach the server before closing.
+pub fn settle_writes(mut t: Transport, mut page: Page) needs { Native } fails { DriverError } {
+    if page.session == "" || page.detached { return }
+    let end = deadline(500)
+    // Any request the page has already made is reported before this reply.
+    let _ = page_call(mut t, mut page, "Runtime.evaluate", "{\"expression\":\"0\"}", end)?
+    while page.writes != "" && millis_left(end) > 0 {
+        let soon = deadline(10)
+        pump(mut t, mut page, if soon < end { soon } else { end })?
+    }
+}
+
+pub fn close_page(mut t: Transport, mut page: Page) needs { Native } {
+    if Native.cancelled() == 0 {
+        let end = deadline(350)
+        if page.context != "" && !page.detached {
+            let ctx = std.json.encode(page.context)
+            let _ = call(mut t, mut page, "", "Target.disposeBrowserContext",
+                "{\"browserContextId\":${ctx}}", end) catch { _ => "" }
+        }
+        // Disposal generates a detach event. It is expected during shutdown.
+        page.session = ""
+        page.detached = false
+        let _ = call(mut t, mut page, "", "Browser.close", "{}", deadline(350)) catch { _ => "" }
+    }
+    Native.end_input()
+}

@@ -1,0 +1,185 @@
+namespace pwb
+
+@derive(std.Json)
+pub struct Query {
+    op: str
+    css: Option<str> = .None
+    testId: Option<str> = .None
+    value: Option<str> = .None
+    expected: Option<str> = .None
+    id: u64 = 0
+    x: u64 = 0
+    y: u64 = 0
+    secrets: Vec<str> = Vec.new()
+}
+
+@derive(std.Json)
+pub struct Observation {
+    state: str
+    id: u64 = 0
+    x: u64 = 0
+    y: u64 = 0
+    value: str = ""
+}
+
+pub fn observe(mut t: Transport, mut p: Page, args: Query, end: u64) -> Observation
+    needs { Native } fails { DriverError } {
+    let input = std.json.encode(args)
+    let result = eval(mut t, mut p, "globalThis.pwb(${input})", end)?
+    std.json.decode<Observation>(result) catch { _ => fail DriverError { reason: "BROWSER_HELPER_ERROR" } }
+}
+
+pub fn modifiers(step: Step, op: str, target: Observation) -> Query {
+    Query { op: op.clone(), css: step.css.clone(), testId: step.testId.clone(),
+        expected: if step.op == "expectValue" { step.value.clone() } else { step.text.clone() }, value: step.value.clone(), id: target.id, x: target.x, y: target.y }
+}
+
+pub fn preflight_selectors(mut t: Transport, mut p: Page, plan: Plan, end: u64)
+    needs { Native } fails { DriverError } {
+    let selectors = Vec<str>.new()
+    for step in plan.steps { if step.css is .Some(css) { selectors.push(css.clone()) } }
+    let list = std.json.encode(selectors)
+    let checked = eval(mut t, mut p,
+        "(() => { try { for (const css of ${list}) document.querySelectorAll(css); return true; } catch { return false; } })()", end)?
+    if checked != "true" { fail DriverError { reason: "INVALID_SELECTOR" } }
+}
+
+pub fn wait_navigation(mut t: Transport, mut p: Page, old_nav: u64, milestone: str, origin: str, end: u64, optional: bool)
+    needs { Native } fails { DriverError } {
+    let phase: u64 = if milestone == "commit" { 1 } else if milestone == "load" { 3 } else { 2 }
+    loop {
+        let _ = budget(end)?
+        if p.network_error || (p.aborted && !optional) { fail DriverError { reason: "NAVIGATION_NETWORK" } }
+        if p.aborted && p.navigation == old_nav { return }
+        if p.navigation > old_nav && p.phase >= phase {
+            if !scoped_url(p.url, origin) { fail DriverError { reason: "UNSUPPORTED_REDIRECT" } }
+            if p.status >= 400 { fail DriverError { reason: "NAVIGATION_HTTP" } }
+            return
+        }
+        let slice = deadline(20)
+        pump(mut t, mut p, if slice < end { slice } else { end })?
+    }
+}
+
+pub fn goto(mut t: Transport, mut p: Page, destination: str, milestone: str, origin: str, end: u64)
+    needs { Native } fails { DriverError } {
+    let old_nav = p.navigation
+    p.network_error = false
+    p.aborted = false
+    p.status = 0
+    let url = std.json.encode(destination)
+    let result = page_call(mut t, mut p, "Page.navigate", "{\"url\":${url}}", end)?
+    if json_str(result, "errorText") != "" { fail DriverError { reason: "NAVIGATION_NETWORK" } }
+    wait_navigation(mut t, mut p, old_nav, milestone, origin, end, false)?
+}
+
+pub fn wait_target(mut t: Transport, mut p: Page, step: Step, op: str, origin: str, end: u64)
+    -> Observation needs { Native } fails { DriverError } {
+    let state = "NOT_FOUND"
+    loop {
+        if millis_left(end) == 0 { return Observation { state: state.clone() } }
+        if !scoped_url(p.url, origin) { fail DriverError { reason: "UNSUPPORTED_REDIRECT" } }
+        if p.network_error { fail DriverError { reason: "NAVIGATION_NETWORK" } }
+        if p.status >= 400 { fail DriverError { reason: "NAVIGATION_HTTP" } }
+        if !p.loading || p.phase >= 2 {
+            let q = modifiers(step, op, Observation { state: "" })
+            let generation = p.document
+            let seen = observe(mut t, mut p, q, end) catch {
+                DriverError { reason } => {
+                    if reason == "TIMEOUT" { return Observation { state: state.clone() } }
+                    if p.document != generation || p.loading && reason == "CDP_COMMAND_FAILED" {
+                        Observation { state: "DOCUMENT_CHANGED" }
+                    } else {
+                        fail DriverError { reason }
+                    }
+                }
+            }
+            state = seen.state.clone()
+            if state == "READY" || state == "STRICT_LOCATOR" || state == "INVALID_SELECTOR" { return seen }
+        }
+        let slice = deadline(20)
+        pump(mut t, mut p, if slice < end { slice } else { end })?
+    }
+}
+
+// Everything before the press or the first typed character. False means the target changed: resolve it again.
+pub fn prepare(mut t: Transport, mut p: Page, step: Step, target: Observation, end: u64) -> bool
+    needs { Native } fails { DriverError } {
+    if step.op == "fill" {
+        return observe(mut t, mut p, modifiers(step, "focus", target), end)?.state == "READY"
+    }
+    let generation = p.document
+    let x = target.x
+    let y = target.y
+    let _ = page_call(mut t, mut p, "Input.dispatchMouseEvent", "{\"type\":\"mouseMoved\",\"x\":${x},\"y\":${y}}", end)?
+    if p.document != generation { fail DriverError { reason: "DOCUMENT_CHANGED" } }
+    observe(mut t, mut p, modifiers(step, "arm", target), end)?.state == "READY"
+}
+
+pub fn fill(mut t: Transport, mut p: Page, step: Step, target: Observation, end: u64)
+    needs { Native } fails { DriverError } {
+    let value = string(step.value)
+    if value != "" {
+        let text = std.json.encode(value)
+        let _ = page_call(mut t, mut p, "Input.insertText", "{\"text\":${text}}", end)?
+    } else {
+        let _ = page_call(mut t, mut p, "Input.dispatchKeyEvent",
+            "{\"type\":\"keyDown\",\"key\":\"Backspace\",\"code\":\"Backspace\",\"windowsVirtualKeyCode\":8}", end)?
+        let _ = page_call(mut t, mut p, "Input.dispatchKeyEvent",
+            "{\"type\":\"keyUp\",\"key\":\"Backspace\",\"code\":\"Backspace\",\"windowsVirtualKeyCode\":8}", end)?
+    }
+    let rendered = observe(mut t, mut p, modifiers(step, "filled", target), end)?
+    if rendered.state != "READY" { fail DriverError { reason: rendered.state.clone() } }
+}
+
+// False means the guard blocked the whole press before the page saw it.
+pub fn click(mut t: Transport, mut p: Page, step: Step, target: Observation, origin: str, end: u64) -> bool
+    needs { Native } fails { DriverError } {
+    let previous_nav = p.navigation
+    let generation = p.document
+    p.receipt = ""
+    p.pending = false
+    p.aborted = false
+    let x = target.x
+    let y = target.y
+    let _ = page_call(mut t, mut p, "Input.dispatchMouseEvent",
+        "{\"type\":\"mousePressed\",\"x\":${x},\"y\":${y},\"button\":\"left\",\"buttons\":1,\"clickCount\":1}", end)?
+    if p.document != generation { fail DriverError { reason: "DOCUMENT_CHANGED" } }
+    let _ = page_call(mut t, mut p, "Input.dispatchMouseEvent",
+        "{\"type\":\"mouseReleased\",\"x\":${x},\"y\":${y},\"button\":\"left\",\"buttons\":0,\"clickCount\":1}", end)?
+    pump(mut t, mut p, now_ms())?
+    if p.receipt != "${target.id}" {
+        if p.document != generation { fail DriverError { reason: "NO_RECEIPT" } }
+        let receipt = observe(mut t, mut p, Query { op: "receipt" }, end) catch {
+            DriverError { reason } => {
+                // The document can be replaced while this call is in flight. The receipt event is authoritative.
+                if reason == "CDP_COMMAND_FAILED" && p.receipt == "${target.id}" { Observation { state: "READY" } }
+                else { fail DriverError { reason } }
+            }
+        }
+        if receipt.state == "NOT_DELIVERED" { return false }
+        if receipt.state != "READY" { fail DriverError { reason: receipt.state.clone() } }
+    }
+    if step.waitUntil.is_some() || p.pending || p.navigation > previous_nav {
+        let milestone = if step.waitUntil.is_some() { string(step.waitUntil) } else { "domcontentloaded" }
+        wait_navigation(mut t, mut p, previous_nav, milestone, origin, end, step.waitUntil.is_none())?
+    }
+    true
+}
+
+pub fn screenshot(mut t: Transport, mut p: Page, path: str, secrets: Vec<str>, end: u64)
+    needs { Native } fails { DriverError } {
+    let _ = observe(mut t, mut p, Query { op: "mask", secrets: secrets.clone() }, end)?
+    let result = page_call(mut t, mut p, "Page.captureScreenshot",
+        "{\"format\":\"png\",\"captureBeyondViewport\":false}", end)?
+    let _ = observe(mut t, mut p, Query { op: "unmask" }, end)?
+    let encoded = json_str(result, "data")
+    let raw = std.bytes.of_str(encoded)
+    let decoded = std.enc.base64_decode_vec(raw.view_of(), .Standard) catch { _ => fail DriverError { reason: "INVALID_PNG" } }
+    if decoded.len() < 8 || decoded[0] != 137 || decoded[1] != 80 ||
+        decoded[2] != 78 || decoded[3] != 71 { fail DriverError { reason: "INVALID_PNG" } }
+    let destination = std.bytes.of_str(path)
+    if Native.save(destination.view_of(), decoded.view_of()) != 0 {
+        fail DriverError { reason: "ARTIFACT_WRITE_FAILED" }
+    }
+}

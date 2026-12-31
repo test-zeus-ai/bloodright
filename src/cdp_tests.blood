@@ -1,0 +1,61 @@
+namespace pwb
+
+test "CDP NUL frames preserve split UTF-8, adjacency and unconsumed tail" {
+    let stream = transport()
+    let message = std.bytes.of_str("{\"method\":\"Test.🎯\"}\u{0}{\"id\":1}\u{0}{\"id\":2}\u{0}")
+    frame_append(mut stream, message.view_of()[..18])?
+    assert frame_next(mut stream)?.is_none()
+    frame_append(mut stream, message.view_of()[18..30])?
+    assert frame_next(mut stream)?.unwrap_or("") == "{\"method\":\"Test.🎯\"}"
+    assert frame_next(mut stream)?.is_none()
+    frame_append(mut stream, message.view_of()[30..])?
+    assert frame_next(mut stream)?.unwrap_or("") == "{\"id\":1}"
+    assert frame_next(mut stream)?.unwrap_or("") == "{\"id\":2}"
+    assert frame_next(mut stream)?.is_none()
+}
+
+test "CDP navigation and detach events apply only to their session" {
+    let page = Page { session: "left", frame: "main", loader: "old", phase: 3 }
+    event(mut page, "{\"sessionId\":\"right\",\"method\":\"Page.frameNavigated\",\"params\":{\"frame\":{\"id\":\"elsewhere\",\"loaderId\":\"foreign\"}}}")
+    assert page.loader == "old"
+    event(mut page, "{\"method\":\"Target.detachedFromTarget\",\"params\":{\"sessionId\":\"right\"}}")
+    assert !page.detached
+    event(mut page, "{\"sessionId\":\"left\",\"method\":\"Page.frameNavigated\",\"params\":{\"frame\":{\"id\":\"main\",\"loaderId\":\"new\"}}}")
+    assert page.loader == "new" && page.document == 1 && page.phase == 1
+    event(mut page, "{\"sessionId\":\"left\",\"method\":\"Page.navigatedWithinDocument\",\"params\":{\"frameId\":\"main\",\"url\":\"http://127.0.0.1:8400/case#fragment\"}}")
+    assert page.document == 1 && page.navigation == 2
+    event(mut page, "{\"method\":\"Target.detachedFromTarget\",\"params\":{\"sessionId\":\"left\"}}")
+    assert page.detached
+}
+
+test "an aborted navigation is not a network failure" {
+    let page = Page { session: "s", frame: "main", request: "r", pending: true, loading: true }
+    event(mut page, "{\"sessionId\":\"s\",\"method\":\"Network.loadingFailed\",\"params\":{\"requestId\":\"r\",\"errorText\":\"net::ERR_ABORTED\"}}")
+    assert page.aborted && !page.network_error && !page.pending
+    event(mut page, "{\"sessionId\":\"s\",\"method\":\"Network.loadingFailed\",\"params\":{\"requestId\":\"r\",\"errorText\":\"net::ERR_CONNECTION_RESET\"}}")
+    assert page.network_error
+}
+
+test "redaction replaces the longest value first" {
+    let secrets = Vec<str>.new()
+    secrets.push("Robin")
+    secrets.push("Robin Gupta")
+    assert scrub("Robin Gupta and Robin", secrets) == "[redacted] and [redacted]"
+}
+
+test "null is found only outside strings" {
+    assert has_null("{\"css\":null}")
+    assert !has_null("{\"value\":\"null \\\" n\",\"ok\":true}")
+}
+
+test "writes stay in flight until the server answers" {
+    let page = Page { session: "s", frame: "main" }
+    event(mut page, "{\"sessionId\":\"s\",\"method\":\"Network.requestWillBeSent\",\"params\":{\"requestId\":\"1\",\"request\":{\"method\":\"GET\"}}}")
+    assert page.writes == ""
+    event(mut page, "{\"sessionId\":\"s\",\"method\":\"Network.requestWillBeSent\",\"params\":{\"requestId\":\"2\",\"request\":{\"method\":\"POST\"}}}")
+    event(mut page, "{\"sessionId\":\"s\",\"method\":\"Network.requestWillBeSent\",\"params\":{\"requestId\":\"3\",\"request\":{\"method\":\"PUT\"}}}")
+    event(mut page, "{\"sessionId\":\"s\",\"method\":\"Network.responseReceived\",\"params\":{\"requestId\":\"2\"}}")
+    assert page.writes == "|3|"
+    event(mut page, "{\"sessionId\":\"s\",\"method\":\"Network.loadingFailed\",\"params\":{\"requestId\":\"3\"}}")
+    assert page.writes == ""
+}

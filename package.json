@@ -1,0 +1,9 @@
+{
+  "name": "pwb-chromium-candidate",
+  "version": "0.1.0-rc.2",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "dependencies": {"playwright-core": "1.65.1"}
+}

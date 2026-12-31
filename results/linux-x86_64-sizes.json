@@ -1,0 +1,13 @@
+{
+  "platform": "linux",
+  "arch": "x64",
+  "browser": "159.0.8154.6",
+  "unit": "logical bytes of regular files",
+  "bloodBytes": 287120,
+  "referenceBytes": 13995686,
+  "playwrightCore": "1.65.1",
+  "browserBytes": 293841839,
+  "nodeExecutableBytes": 123571152,
+  "bloodWithSharedBrowserBytes": 294128959,
+  "referenceWithSharedBrowserBytes": 307837525
+}

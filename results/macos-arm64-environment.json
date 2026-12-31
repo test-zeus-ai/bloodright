@@ -1,0 +1,18 @@
+{
+  "version": "0.1.0-rc.2",
+  "startedAtUtc": "2026-12-31T15:52:40.368Z",
+  "host": {
+    "os": "darwin 27.0.0",
+    "arch": "arm64",
+    "cpu": "Apple M4 Pro",
+    "cores": 12
+  },
+  "node": "v24.18.0",
+  "blood": "0.0.27",
+  "playwrightCore": "1.65.1",
+  "chromium": "159.0.8154.6",
+  "binarySha256": "d68cd7155e766e56e99b10a3c655fb26d5156a27c4151cc3bcb706191621600a",
+  "helperSha256": "2ba0a99d46a497dac5ae9b064f6043d12af30541a917f695bf677cb47c049775",
+  "lockfileSha256": "3e2fa0bf3acbfff8925e0a7f9b1ab502fe773316567e78bc07d13451ddd267a1",
+  "benchmarkManifestSha256": "7d3b905712ea3c34f8a0518e931edc38ad8a3386211ac2919fcf5d6618dc3ad3"
+}

@@ -1,0 +1,140 @@
+namespace pwb
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Plan {
+    schema: str
+    runId: str
+    steps: Vec<Step>
+    verify: Option<Verification>
+    timeoutMs: u64 = 30000
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Verification {
+    fixture: str
+    key: str
+    count: u64
+    name: Option<str>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Step {
+    op: str
+    url: Option<str>
+    css: Option<str>
+    testId: Option<str>
+    value: Option<str>
+    text: Option<str>
+    name: Option<str>
+    waitUntil: Option<str>
+    timeoutMs: Option<u64>
+}
+
+// Outside a string, "n" occurs in valid JSON only as the start of null.
+pub fn has_null(source: str) -> bool {
+    let at: u64 = 0
+    let quoted = false
+    while at < source.len() {
+        let c = source.byte(at)
+        if quoted && c == 92 { at += 1 }
+        else if c == 34 { quoted = !quoted }
+        else if !quoted && c == 110 { return true }
+        at += 1
+    }
+    false
+}
+
+pub fn slug(s: str) -> bool {
+    if s.len() == 0 || s.len() > 96 { return false }
+    let at: u64 = 0
+    while at < s.len() {
+        let c = s.byte(at)
+        if !(c >= 48 && c <= 57 || c >= 65 && c <= 90 ||
+             c >= 97 && c <= 122 || (at > 0 && (c == 45 || c == 95))) { return false }
+        at += 1
+    }
+    true
+}
+
+pub fn fixture_origin(s: str) -> bool {
+    let prefix = "http://127.0.0.1:"
+    if !s.starts_with(prefix) || s.len() <= prefix.len() || s.len() > prefix.len() + 5 { return false }
+    let at = prefix.len()
+    let port: u64 = 0
+    while at < s.len() {
+        let c = s.byte(at)
+        if c < 48 || c > 57 { return false }
+        port = port * 10 + c.to_u64() - 48
+        at += 1
+    }
+    port > 0 && port <= 65535
+}
+
+pub fn scoped_url(s: str, origin: str) -> bool {
+    s.starts_with("${origin}/") && !s.contains("\\") && !s.contains("\u{0}") &&
+        !s.contains("\n") && !s.contains("\r") && !s.contains("\t") && s.len() <= 2048
+}
+
+pub fn valid_step(s: Step, origin: str) -> str {
+    let limit = s.timeoutMs.unwrap_or(5000)
+    if limit < 1 || limit > 60000 { return "INVALID_TIMEOUT" }
+    let selector_count: u64 = (if s.css.is_some() { 1 } else { 0 }) + (if s.testId.is_some() { 1 } else { 0 })
+    let locator = match s.op {
+        "fill" | "click" | "readText" | "expectVisibleText" | "expectValue" => true,
+        "goto" | "screenshot" => false,
+        _ => return "UNSUPPORTED_OPERATION",
+    }
+    if (locator && selector_count != 1) || (!locator && selector_count != 0) { return "INVALID_LOCATOR" }
+    if locator {
+        let selector = if s.css.is_some() { string(s.css) } else { string(s.testId) }
+        if selector.len() == 0 || selector.len() > 1024 || selector.contains("\u{0}") {
+            return "INVALID_LOCATOR"
+        }
+    }
+    if s.css.is_some() && string(s.css).contains(">>") { return "INVALID_LOCATOR" }
+    if s.url.is_some() != (s.op == "goto") || s.name.is_some() != (s.op == "screenshot") ||
+       s.value.is_some() != (s.op == "fill" || s.op == "expectValue") ||
+       s.text.is_some() != (s.op == "expectVisibleText") { return "INVALID_FIELDS" }
+    if string(s.value).len() > 16384 || string(s.text).len() > 16384 {
+        return "INVALID_FIELDS"
+    }
+    if s.waitUntil.is_some() {
+        let milestone = string(s.waitUntil)
+        if (s.op != "goto" && s.op != "click") ||
+            (milestone != "commit" && milestone != "domcontentloaded" && milestone != "load") {
+            return "INVALID_NAVIGATION_MILESTONE"
+        }
+    }
+    if s.op == "goto" && !scoped_url(string(s.url), origin) { return "UNSUPPORTED_URL" }
+    if s.op == "screenshot" && !slug(string(s.name)) { return "INVALID_ARTIFACT_NAME" }
+    ""
+}
+
+pub fn validate_plan(plan: Plan, origin: str, verifier: str) -> str {
+    if plan.schema != "pwb.plan/1" { return "UNSUPPORTED_SCHEMA" }
+    if !slug(plan.runId) || plan.steps.len() == 0 || plan.steps.len() > 128 { return "INVALID_PLAN" }
+    if plan.timeoutMs < 1 || plan.timeoutMs > 60000 { return "INVALID_TIMEOUT" }
+    if plan.steps[0].op != "goto" { return "GOTO_REQUIRED" }
+    if plan.verify is .Some(check) {
+        if check.fixture != "bookings" { return "UNSUPPORTED_VERIFIER" }
+        if check.key != plan.runId || check.count != 1 || verifier.len() == 0 ||
+            string(check.name).len() > 16384 { return "INVALID_VERIFIER" }
+    }
+    let names = Vec<str>.new()
+    for step in plan.steps {
+        let reason = valid_step(step, origin)
+        if reason != "" { return reason }
+        if step.name is .Some(name) {
+            for previous in names { if name == previous { return "DUPLICATE_ARTIFACT_NAME" } }
+            names.push(name.clone())
+        }
+    }
+    ""
+}
+
+pub fn string(value: Option<str>) -> str {
+    match value { .Some(s) => s.clone(), .None => "" }
+}

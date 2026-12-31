@@ -1,0 +1,31 @@
+{
+  "mode": "smoke",
+  "platform": "linux",
+  "arch": "x64",
+  "timeScale": 3,
+  "runs": 66,
+  "passed": 66,
+  "failures": 0,
+  "stopped": false,
+  "verdicts": {
+    "PASS": 22,
+    "FAIL": 24,
+    "UNKNOWN": 4,
+    "ERROR": 2,
+    "UNSUPPORTED": 4,
+    "INVALID": 10
+  },
+  "byDriver": {
+    "blood": {
+      "runs": 33,
+      "failed": 0
+    },
+    "playwright": {
+      "runs": 33,
+      "failed": 0
+    }
+  },
+  "batches": [],
+  "chromium": "chrome-headless-shell",
+  "orphanProcesses": []
+}

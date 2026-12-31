@@ -1,0 +1,44 @@
+namespace pwb
+
+pub extern service Native {
+    fn init() -> i32 = "pwb_init"
+    fn exit(code: i32) = "pwb_exit"
+    fn cancelled() -> i32 = "pwb_cancelled"
+    fn spawn(program: [u8], root: [u8]) -> i32 = "pwb_spawn"
+    fn read(mut bytes: [u8], budget: i32) -> i32 = "pwb_read"
+    fn write(bytes: [u8], budget: i32) -> i32 = "pwb_write"
+    fn end_input() = "pwb_end_input"
+    fn pause(ms: i32) = "pwb_pause"
+
+    fn cleanup() -> i32 = "pwb_cleanup"
+    fn launch_error(mut bytes: [u8]) -> i32 = "pwb_launch_error"
+    fn can_create(path: [u8]) -> i32 = "pwb_can_create"
+    fn save(path: [u8], bytes: [u8]) -> i32 = "pwb_save"
+    fn read_file(path: [u8], mut bytes: [u8]) -> i32 = "pwb_read_file"
+}
+
+pub fn env(name: str, fallback: str) -> str needs { std.sys.Env } {
+    std.sys.Env.var(name).unwrap_or(fallback.clone())
+}
+
+pub fn launch_error() -> str needs { Native } {
+    let data = std.bytes.Bytes.zeroed(320)
+    let area = data.slice_mut(0, 320)
+    let count = Native.launch_error(mut area)
+    if count <= 0 { return "" }
+    data.to_str_range(0, count.to_u64()) ?? ""
+}
+
+pub fn bounded_file(path: str, limit: u64) -> str needs { Native } {
+    read_bounded(path, limit).unwrap_or("")
+}
+
+// None means the file could not be read. Text that is not UTF-8 comes back empty.
+pub fn read_bounded(path: str, limit: u64) -> Option<str> needs { Native } {
+    let data = std.bytes.Bytes.zeroed(limit + 1)
+    let raw = std.bytes.of_str(path)
+    let area = data.slice_mut(0, data.len())
+    let count = Native.read_file(raw.view_of(), mut area)
+    if count < 0 { return .None }
+    .Some(data.to_str_range(0, count.to_u64()) ?? "")
+}

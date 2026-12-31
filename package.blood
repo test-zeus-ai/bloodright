@@ -1,0 +1,10 @@
+Package {
+    name: "pwb"
+    entry: "pwb.main"
+    src: "src"
+    toolchain: "0.0.27"
+    ffi: Ffi {
+        symbols: ["pwb_*"]
+        common: Link { c_sources: ["native/process.c"], c_flags: ["-std=c17", "-Wall", "-Wextra"] }
+    }
+}

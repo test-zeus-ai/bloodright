@@ -1,0 +1,27 @@
+{
+  "mode": "faults",
+  "platform": "linux",
+  "arch": "x64",
+  "timeScale": 3,
+  "runs": 6,
+  "passed": 6,
+  "failures": 0,
+  "stopped": false,
+  "verdicts": {
+    "PASS": 0,
+    "FAIL": 0,
+    "UNKNOWN": 0,
+    "ERROR": 5,
+    "UNSUPPORTED": 1,
+    "INVALID": 0
+  },
+  "byDriver": {
+    "blood": {
+      "runs": 6,
+      "failed": 0
+    }
+  },
+  "batches": [],
+  "chromium": "chrome-headless-shell",
+  "orphanProcesses": []
+}
