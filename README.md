@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="#try-it">Try it</a> ·
+  <a href="#find-your-way-around">Code tour</a> ·
   <a href="docs/GUIDE.md">Guide</a> ·
   <a href="https://github.com/test-zeus-ai/bloodright/releases">Downloads</a> ·
   <a href="results/SCORECARD.md">Test results</a> ·
@@ -12,15 +13,33 @@
 
 # Bloodright
 
-**A browser test driver that is much faster than Playwright from a cold start, and checks that the action really happened.**
+<table align="center">
+  <tr>
+    <td align="center"><h1>2.5× as fast</h1><b>as Playwright on Linux</b><br>about 260 ms instead of 650 ms</td>
+    <td align="center"><h1>1.5× as fast</h1><b>as Playwright on a Mac</b><br>about 240 ms instead of 380 ms</td>
+  </tr>
+</table>
 
-Written in [Blood](https://github.com/anomalyco/blood) by Robin and Claude, for test automation engineers and SDETs.
+**Bloodright is a browser test driver that starts cold, runs your test and cleans up much faster than Playwright. It also checks that the click really did something.**
 
-## Why you might like it
+Robin and Claude wrote it in [Blood](https://github.com/anomalyco/blood) for test automation engineers and SDETs.
 
-You click **Confirm**. The page says "Booked". Your test goes green. But the booking was never saved.
+We timed one full booking test on each driver: open a new browser, fill in the form, click, check the saved record, close everything. We ran it 100 times per driver, then did that twice more. These are the 95th percentile times, so 95 of every 100 runs were at least this quick:
 
-Bloodright catches that. After the click, it looks at the saved record as well as the page:
+| Machine | Bloodright | Playwright | Time saved |
+|---|---:|---:|---:|
+| Linux, 4-core Xeon VM | **256–260 ms** | 640–651 ms | **about 60%** |
+| Mac, Apple M4 Pro | **236–244 ms** | 365–400 ms | **35–39%** |
+
+That's one local test with a new browser every time. We haven't timed this version against Playwright reusing a browser that's already open. All the numbers are in the [scorecard](results/SCORECARD.md), and you can [run the benchmark yourself](docs/GUIDE.md#cut-a-release).
+
+The program is about 300 KB, plus the browser. It runs without Node.js.
+
+## The bug it catches
+
+You click **Confirm**. The page says "Booked" and your test goes green, but the booking was never saved.
+
+Bloodright looks at the saved record as well as the page, so that test fails:
 
 | What happened | Page says | Bloodright says |
 |---|---|---|
@@ -31,28 +50,14 @@ Bloodright catches that. After the click, it looks at the saved record as well a
 
 ![The booking demo running in a terminal. The page check passes, then the record check fails because nothing was saved.](assets/bloodright-booking-tests.gif)
 
-## How much faster?
-
-We timed one complete booking test: start a new browser, fill the form, click, check the record and clean up. Each number is the 95th percentile, across three batches of 100 runs per driver.
-
-| Machine | Bloodright | Playwright | Time saved |
-|---|---:|---:|---:|
-| Linux, 4-core Xeon VM | 256–260 ms | 640–651 ms | **about 60%** |
-| Mac, Apple M4 Pro | 236–244 ms | 365–400 ms | **35–39%** |
-
-These numbers are for one local test with a new browser each time. We haven't compared this version with Playwright reusing an open browser. The [scorecard](results/SCORECARD.md) has the details, and you can [run the benchmark yourself](docs/GUIDE.md#cut-a-release).
-
-The program is about 300 KB, plus the browser, and it doesn't need Node.js to run.
-
 ## Try it
 
-You need a Mac with Apple Silicon on macOS 15 or newer, or a 64-bit Intel/AMD Linux machine, plus Git and Node.js 22 or newer for the demo. Run this in a terminal, not as root:
+You need a Mac with Apple Silicon on macOS 15 or newer, or a 64-bit Intel/AMD Linux machine. The demo also needs Git and Node.js 22 or newer. Run this in a terminal, not as root. It downloads Bloodright, checks the file, gets the test browser and runs the booking demo:
 
 ```bash
 git clone --branch v0.1.0-rc.2 https://github.com/test-zeus-ai/bloodright.git
 cd bloodright
 
-# Download Bloodright and check the file
 [ "$(uname -s)" = Darwin ] && platform=macos-arm64 || platform=linux-x86_64
 package=pwb-0.1.0-rc.2-$platform
 curl -fsSLO https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.2/$package.tar.gz
@@ -60,17 +65,16 @@ curl -fsSLO https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-
 shasum -a 256 -c $package.tar.gz.sha256 && tar -xzf $package.tar.gz
 export PWB_BINARY="$PWD/$package/pwb"
 
-# Get the test browser, then run the booking demo
 npm ci --ignore-scripts
 node node_modules/playwright-core/cli.js install --only-shell chromium
 node fixtures/run.mjs demo --engine=blood
 ```
 
-You should see `"runs": 4`, `"passed": 4` and `"failures": 0`. The demo passes when Bloodright gives the right answer for all four rows in the first table, including the two `FAIL`s.
+You should see `"runs": 4`, `"passed": 4` and `"failures": 0`. A run counts as passed when Bloodright gives the answer in the table above, so the two `FAIL`s and the `UNKNOWN` are what we want to see.
 
 ![Checking the download, unpacking Bloodright and printing its version on Linux.](assets/bloodright-install.gif)
 
-- **On a Mac,** use the commands above rather than downloading in a web browser. The program isn't notarized by Apple yet, so macOS may block a browser download.
+- **On a Mac,** stick to the commands above. Apple hasn't notarized the program yet, so macOS may block a copy you download in a web browser.
 - **On Ubuntu 23.10 or newer,** the system blocks the test browser's sandbox until you allow it. Run this once from the `bloodright` folder:
 
   ```bash
@@ -82,7 +86,7 @@ You should see `"runs": 4`, `"passed": 4` and `"failures": 0`. The demo passes w
 
 ## What a test looks like
 
-A test is a small JSON file. There is no code to compile:
+You write a small JSON file. There's nothing to compile:
 
 ```json
 {
@@ -98,22 +102,81 @@ A test is a small JSON file. There is no code to compile:
 }
 ```
 
-The `verify` line is the part that matters: exactly one booking must exist. You can also read text, check a field's value and take screenshots with typed values masked. [Run this one yourself](docs/GUIDE.md#run-the-sample-plan-directly).
+The `verify` line says exactly one booking must exist when the test ends. You can also read text, check a field's value, and take screenshots that mask whatever you typed. [Run this one yourself](docs/GUIDE.md#run-the-sample-plan-directly).
 
 ## What it can't do yet
 
-This is an early release candidate, so please don't replace your Playwright suite with it:
+This is an early release candidate, so please don't swap out your Playwright suite for it.
 
 - It tests pages on your own machine (`localhost`), one page at a time, in one pinned version of Chromium.
-- The saved-record check works with the included booking demo. It doesn't connect to your own database or API yet.
+- The saved-record check only works with the booking demo in this repo. It can't connect to your own database or API yet.
+
+## Find your way around
+
+```text
+bloodright/
+├── src/          The driver, written in Blood
+├── browser/      JavaScript that runs inside the page to find and check elements
+├── native/       C code that starts and stops the browser
+├── reference/    The same test runner built on Playwright, for comparison
+├── fixtures/     Test pages, expected results and the script that runs them
+├── contracts/    Formats for test files and results, benchmark rules, other licenses
+├── scripts/      Build, test and package
+├── results/      Scorecards and test records
+├── docs/         The full guide
+├── assets/       Logo, banner and GIFs
+├── docker/       Sandbox settings for Docker
+├── linux/        Sandbox settings for Ubuntu 23.10 and newer
+└── .github/      Tests that run on GitHub
+```
+
+### Follow one test through the code
+
+Reading in this order takes you from the test file to the verdict:
+
+1. [`fixtures/booking.plan.json`](fixtures/booking.plan.json) is the test shown above, ready to run.
+2. [`src/cli.blood`](src/cli.blood) reads the file, and [`src/plan.blood`](src/plan.blood) rejects it if anything is wrong.
+3. [`src/runtime.blood`](src/runtime.blood) runs the show. It starts the browser through [`native/process.c`](native/process.c), then works through the steps.
+4. [`src/actions.blood`](src/actions.blood) does the clicking and typing. It asks [`browser/helper.js`](browser/helper.js) whether the element is ready, and talks to Chromium through [`src/cdp.blood`](src/cdp.blood).
+5. [`src/evidence.blood`](src/evidence.blood) compares the saved record with what the test expected and prints each result as a line of JSON.
+
+[`reference/playwright.mjs`](reference/playwright.mjs) runs the same test files with Playwright. [`fixtures/run.mjs`](fixtures/run.mjs) runs both drivers and compares each one with the expected results in [`fixtures/cases.mjs`](fixtures/cases.mjs).
+
+### Fork it and make a change
+
+To build it you need Bash, Clang 16 or newer, Python 3, `curl` and Node.js 22 or newer. Fork the repo on GitHub, then:
+
+```bash
+git clone https://github.com/YOUR-USERNAME/bloodright.git
+cd bloodright
+unset PWB_BINARY
+bash scripts/test.sh demo
+```
+
+That builds Bloodright, gets the test browser and runs the booking demo on both drivers. You should see 8 runs and 0 failures. The `unset` line makes sure you're testing your own build if you downloaded one earlier. On Ubuntu 23.10 or newer, do the sandbox step from [Try it](#try-it) first.
+
+| To change | Edit |
+|---|---|
+| A test page, or what we expect from it | `fixtures/server.mjs` and `fixtures/cases.mjs` |
+| How a click or typing works | `src/actions.blood` and `browser/helper.js` |
+| The steps a test can use | `src/plan.blood`, `src/runtime.blood`, `reference/` and `contracts/pwb.plan-1.schema.json` |
+
+Rebuild after you edit `src/`, `browser/` or `native/`, because the test script won't do it for you. Then try one test page on both drivers:
+
+```bash
+bash scripts/build.sh
+node fixtures/run.mjs smoke --scenario=overlay
+```
+
+Before you open a pull request, run the rest of the checks in [contributing](CONTRIBUTING.md). GitHub runs them again on Linux and Mac.
 
 ## Learn more
 
-- [Guide](docs/GUIDE.md): writing tests, reading results, CI, Docker and building from source
-- [Test results](results/SCORECARD.md): 782 of 782 acceptance runs matched on both Linux and Mac
-- [Changelog](CHANGELOG.md)
+- The [guide](docs/GUIDE.md) covers writing tests, reading results, CI and Docker.
+- The [scorecard](results/SCORECARD.md) has the test results. All 782 acceptance runs matched on both Linux and Mac.
+- The [changelog](CHANGELOG.md) lists what's new.
 
-Found a bug, or a click it gets wrong? Please [open an issue](https://github.com/test-zeus-ai/bloodright/issues). A small page that shows the problem helps most. To send a fix, see [contributing](CONTRIBUTING.md).
+Found a bug, or a click it gets wrong? Please [open an issue](https://github.com/test-zeus-ai/bloodright/issues). A small page that shows the problem helps most.
 
 ## License
 
