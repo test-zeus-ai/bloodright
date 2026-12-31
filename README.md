@@ -106,9 +106,10 @@ The `verify` line says exactly one booking must exist when the test ends. You ca
 
 ## What it can't do yet
 
-This is an early release candidate, so please don't swap out your Playwright suite for it.
+This is an early release candidate, so please don't swap out your Playwright suite for it. You can [try one of your own tests](docs/GUIDE.md#coming-from-playwright) next to it.
 
-- It tests pages on your own machine (`localhost`), one page at a time, in one pinned version of Chromium.
+- It only opens pages on your own machine at `http://127.0.0.1:<port>`. Other addresses, including `http://localhost`, are refused.
+- It handles one page at a time, in one pinned version of Chromium.
 - The saved-record check only works with the booking demo in this repo. It can't connect to your own database or API yet.
 
 ## Find your way around
@@ -172,6 +173,7 @@ Before you open a pull request, run the rest of the checks in [contributing](CON
 
 ## Learn more
 
+- [Coming from Playwright](docs/GUIDE.md#coming-from-playwright) shows which tests you can move today and how to try one.
 - The [guide](docs/GUIDE.md) covers writing tests, reading results, CI and Docker.
 - The [scorecard](results/SCORECARD.md) has the test results. All 782 acceptance runs matched on both Linux and Mac.
 - The [changelog](CHANGELOG.md) lists what's new.

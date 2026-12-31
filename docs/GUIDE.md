@@ -12,15 +12,16 @@ Bloodright by TestZeus is a Blood-based browser driver for local Chromium test f
 2. [Install and verify](#install-and-verify)
 3. [Run your first booking test](#run-your-first-booking-test)
 4. [Write a test plan](#write-a-test-plan)
-5. [Interpret results and troubleshoot](#interpret-results-and-troubleshoot)
-6. [Run suites locally and in CI](#run-suites-locally-and-in-ci)
-7. [Run in Docker](#run-in-docker)
-8. [Review release evidence](#review-release-evidence)
-9. [Cut a release](#cut-a-release)
+5. [Coming from Playwright](#coming-from-playwright)
+6. [Interpret results and troubleshoot](#interpret-results-and-troubleshoot)
+7. [Run suites locally and in CI](#run-suites-locally-and-in-ci)
+8. [Run in Docker](#run-in-docker)
+9. [Review release evidence](#review-release-evidence)
+10. [Cut a release](#cut-a-release)
 
 ## What Bloodright tests
 
-This release candidate drives one page on a loopback origin with a fresh Chromium profile and browser context per run. Use it for repeatable browser fixtures where the test can check both a UI assertion and a service outcome. The supported outcome verifier reads the booking fixture’s private ledger. The CLI exposes the version, supported operations, and plan runner through `--version`, `capabilities`, and `run`.
+This release candidate drives one page at `http://127.0.0.1:<port>` with a fresh Chromium profile and browser context per run. Use it for repeatable browser fixtures where the test can check both a UI assertion and a service outcome. The supported outcome verifier reads the booking fixture’s private ledger. The CLI exposes the version, supported operations, and plan runner through `--version`, `capabilities`, and `run`.
 
 ## Install and verify
 
@@ -178,6 +179,73 @@ This is the supplied [booking plan](../fixtures/booking.plan.json). It navigates
 
 Plans are limited to 128 steps and 256 KiB. See the [plan schema](../contracts/pwb.plan-1.schema.json) for the full contract.
 
+## Coming from Playwright
+
+You can move small tests by hand today and run them next to your Playwright suite. There's no converter, and most suites use things Bloodright can't do yet, so keep Playwright for the rest.
+
+### Try one of your tests
+
+Pick a short test that runs against a copy of your app on your own machine. Here is a login test in Playwright:
+
+```js
+await page.goto('http://127.0.0.1:3000/login');
+await page.locator('#email').fill('sam@example.com');
+await page.getByTestId('password').fill('example-password');
+await page.locator('#sign-in').click();
+await expect(page.locator('#message')).toHaveText('Welcome, Sam');
+```
+
+Save the Bloodright version as `login.json`:
+
+```json
+{
+  "schema": "pwb.plan/1",
+  "runId": "login-1",
+  "steps": [
+    {"op": "goto", "url": "http://127.0.0.1:3000/login"},
+    {"op": "fill", "css": "#email", "value": "sam@example.com"},
+    {"op": "fill", "testId": "password", "value": "example-password"},
+    {"op": "click", "css": "#sign-in"},
+    {"op": "expectVisibleText", "css": "#message", "text": "Welcome, Sam"}
+  ]
+}
+```
+
+Start your app. Then, with `PWB_BINARY` and `PWB_CHROMIUM` set as in [install and verify](#install-and-verify), run:
+
+```bash
+export PWB_ORIGIN=http://127.0.0.1:3000
+"$PWB_BINARY" run "$PWD/login.json"
+```
+
+The last line of output has the result, the reason and the time in `elapsedMs`. The exit code is 0 if the test passed. Run it alongside the Playwright version for a while and compare the two.
+
+`PWB_ORIGIN` must be `http://127.0.0.1` with a port. If your app only answers on `localhost`, start it on `127.0.0.1` instead.
+
+### What converts
+
+| Playwright | Bloodright step |
+|---|---|
+| `page.goto(url)` | `{"op": "goto", "url": "…"}` |
+| `page.locator('#email').fill('…')` | `{"op": "fill", "css": "#email", "value": "…"}` |
+| `page.getByTestId('save').click()` | `{"op": "click", "testId": "save"}` |
+| `expect(locator).toHaveText('…')` | `{"op": "expectVisibleText", "css": "…", "text": "…"}` |
+| `expect(locator).toHaveValue('…')` | `{"op": "expectValue", "css": "…", "value": "…"}` |
+| `locator.textContent()` | `{"op": "readText", "css": "…"}` |
+| `page.screenshot()` | `{"op": "screenshot", "name": "…"}` |
+
+As in Playwright, a step waits for its element, and a selector that matches two elements fails. The text check compares the visible text exactly as the page shows it, including line breaks, and it fails if the text is hidden. If a click opens a new page, add `"waitUntil": "load"` to that step.
+
+### What to keep in Playwright
+
+- Tests of staging or live sites
+- Elements you find by role, label or text, such as `getByRole`, and elements inside frames or shadow roots
+- Dropdowns, hover, key presses, file uploads, extra tabs, faked network responses and saved logins
+- Firefox and Safari
+- Tests that need loops, shared setup or page objects, because a plan is plain JSON
+
+The saved-record check only works with the booking demo for now. Leave `verify` out of plans for your own app; those tests check the page only.
+
 ## Interpret results and troubleshoot
 
 For direct runs, read the `pwb.event/1` JSONL in order. Start with the `terminal` record, then find the relevant `step` and `verify` records using `runId`, `sequence`, `step`, and `reason`. Action delivery is tracked separately. `POSSIBLE` means input could have reached the browser. `CONFIRMED` reports driver evidence for the action. A verified `PASS` requires the outcome check to succeed.
@@ -208,7 +276,7 @@ For `UNKNOWN`, reconcile the original `runId` against the fixture service or its
 |---|---|
 | `PWB_CHROMIUM` | Absolute path to the pinned browser. Required for the native CLI. The test harness can discover its default Playwright cache. |
 | `PWB_BINARY` | Override the harness’s native executable, which defaults to `dist/pwb`. |
-| `PWB_ORIGIN` | Set the allowed loopback origin for a direct run. The default is `http://127.0.0.1:8400`. The harness supplies its own origin. |
+| `PWB_ORIGIN` | Set the allowed origin for a direct run, in the form `http://127.0.0.1:<port>`. The default is `http://127.0.0.1:8400`. The harness supplies its own origin. |
 | `PWB_VERIFIER_DIR` | Point a direct booking run at the fixture service’s private ledger. |
 | `PWB_ARTIFACT_DIR` | Absolute path to an existing private directory for screenshots. |
 | `PWB_PROFILE_ROOT` | Override the parent directory for fresh browser profiles. |
