@@ -63,7 +63,7 @@ Expect **8 runs, 8 matched expectations, 0 harness failures**. The case-level ou
 | Fixture acceptance, on Linux x86-64 and macOS arm64 | 782 of 782 matched expectations on each |
 | Smoke suite, on Linux, Docker and macOS | 86 of 86 matched expectations on each |
 | Blood transport fault checks | 7 of 7, on Linux, in Docker and on macOS |
-| Cold-start booking benchmark | All 600 measured jobs passed on each platform. Against Playwright, p95 was about 60% lower on the Linux host and 35–39% lower on an Apple M4 Pro. |
+| Cold-start booking benchmark | All 600 measured jobs passed on each platform. Against Playwright, cold-start p95 was 51–60% lower on a GitHub Actions Linux machine and 35–41% lower on an Apple M4 Pro. |
 
 ## What’s in the repository
 

@@ -1,0 +1,18 @@
+{
+  "version": "0.1.0-rc.3",
+  "startedAtUtc": "2027-01-01T05:44:50.315Z",
+  "host": {
+    "os": "linux 7.0.0-1020-azure",
+    "arch": "x64",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "cores": 4
+  },
+  "node": "v24.22.3",
+  "blood": "0.0.27",
+  "playwrightCore": "1.65.1",
+  "chromium": "159.0.8154.6",
+  "binarySha256": "52b872bd8fc2212c293bb1d7428f63f1c759600c3eda15b8b057481accbbd0ae",
+  "helperSha256": "2ba0a99d46a497dac5ae9b064f6043d12af30541a917f695bf677cb47c049775",
+  "lockfileSha256": "4dece75ddd5b59b16b90f15cab4216d19c9cf79506bde02b0ccfc1cf5b9e256e",
+  "benchmarkManifestSha256": "7d3b905712ea3c34f8a0518e931edc38ad8a3386211ac2919fcf5d6618dc3ad3"
+}
