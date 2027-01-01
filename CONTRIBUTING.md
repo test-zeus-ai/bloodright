@@ -27,4 +27,6 @@ node fixtures/run.mjs faults
 2. Add a test case in `fixtures/` for every bug you fix. Both drivers should pass it.
 3. Update the [guide](docs/GUIDE.md) and [changelog](CHANGELOG.md) if users will notice the change.
 
+This project follows a [code of conduct](CODE_OF_CONDUCT.md).
+
 Contributions are licensed under [Apache 2.0](LICENSE).

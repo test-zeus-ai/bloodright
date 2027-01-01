@@ -1,0 +1,39 @@
+name: Bug report
+description: Bloodright gave the wrong result, or did not run.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please remove passwords and private data from anything you paste. For a security problem, use a
+        [private report](https://github.com/test-zeus-ai/bloodright/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: Test plan
+      description: The JSON plan. A small page that shows the problem helps most.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: events
+    attributes:
+      label: Events and exit code
+      description: The lines `pwb run` printed.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and operating system
+      description: The output of `pwb --version`, and your operating system and its version.
+    validations:
+      required: true
