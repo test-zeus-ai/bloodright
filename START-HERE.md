@@ -2,7 +2,7 @@
 
 <img src="assets/bloodright.svg" width="48" height="48" alt="Bloodright B, lightning bolt, and R icon">
 
-**Release candidate** `0.1.0-rc.2` · [What changed](CHANGELOG.md)
+**Release candidate** `0.1.0-rc.3` · [What changed](CHANGELOG.md)
 
 ## Why it was built
 
@@ -26,7 +26,7 @@ Both platforms use **Chrome Headless Shell 159.0.8154.6**, installed separately.
 Run these commands in one terminal as a non-root user. They get the source, download and check the package, install the pinned browser, then run the four booking controls against both drivers.
 
 ```bash
-git clone --branch v0.1.0-rc.2 https://github.com/test-zeus-ai/bloodright.git
+git clone --branch v0.1.0-rc.3 https://github.com/test-zeus-ai/bloodright.git
 cd bloodright
 
 case "$(uname -s):$(uname -m)" in
@@ -34,8 +34,8 @@ case "$(uname -s):$(uname -m)" in
   Linux:x86_64) platform=linux-x86_64 ;;
   *) printf 'Unsupported platform\n' >&2; exit 1 ;;
 esac
-package="pwb-0.1.0-rc.2-$platform"
-release=https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.2
+package="pwb-0.1.0-rc.3-$platform"
+release=https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.3
 mkdir -p dist && cd dist
 curl -fsSLO "$release/$package.tar.gz"
 curl -fsSLO "$release/$package.tar.gz.sha256"
@@ -70,7 +70,7 @@ Expect **8 runs, 8 matched expectations, 0 harness failures**. The case-level ou
 - [README](README.md) with the real install and booking GIFs
 - [Guide](docs/GUIDE.md) to plans, results, CI and Docker
 - [Release scorecard](results/SCORECARD.md)
-- [Packages, test evidence and checksums](https://github.com/test-zeus-ai/bloodright/releases/tag/v0.1.0-rc.2) on the release page
+- [Packages, test evidence and checksums](https://github.com/test-zeus-ai/bloodright/releases/tag/v0.1.0-rc.3) on the release page
 - Results for the [previous candidate](results/rc.1/SCORECARD.md)
 - Source in `src/`, `native/`, `browser/`, `reference/`, `fixtures/`, `docker/`, and `scripts/`
 - [Apache 2.0 license](LICENSE) and [third-party notices](NOTICE)

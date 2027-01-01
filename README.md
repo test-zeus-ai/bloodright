@@ -57,13 +57,13 @@ Bloodright looks at the saved record as well as the page, so that test fails:
 You need a Mac with Apple Silicon on macOS 15 or newer, or a 64-bit Intel/AMD Linux machine. The demo also needs Git and Node.js 22 or newer. Run this in a terminal, not as root. It downloads Bloodright, checks the file, gets the test browser and runs the booking demo:
 
 ```bash
-git clone --branch v0.1.0-rc.2 https://github.com/test-zeus-ai/bloodright.git
+git clone --branch v0.1.0-rc.3 https://github.com/test-zeus-ai/bloodright.git
 cd bloodright
 
 [ "$(uname -s)" = Darwin ] && platform=macos-arm64 || platform=linux-x86_64
-package=pwb-0.1.0-rc.2-$platform
-curl -fsSLO https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.2/$package.tar.gz
-curl -fsSLO https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.2/$package.tar.gz.sha256
+package=pwb-0.1.0-rc.3-$platform
+curl -fsSLO https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.3/$package.tar.gz
+curl -fsSLO https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.3/$package.tar.gz.sha256
 shasum -a 256 -c $package.tar.gz.sha256 && tar -xzf $package.tar.gz
 export PWB_BINARY="$PWD/$package/pwb"
 

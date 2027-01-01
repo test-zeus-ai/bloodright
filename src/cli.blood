@@ -5,7 +5,7 @@ pub fn main() {
         let start = now_ms()
         let command = std.sys.Env.arg(0).unwrap_or("")
         if command == "--version" {
-            output("pwb 0.1.0-rc.2 (Blood 0.0.27)")
+            output("pwb 0.1.0-rc.3 (Blood 0.0.27)")
             return
         }
         if command == "capabilities" {

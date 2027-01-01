@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-rc.3
 
 ### Fixed
 
@@ -11,6 +11,7 @@
 - `fixtures/warm.mjs` times Bloodright against Playwright reusing an open browser, and the README gives the result.
 - The guide lists cases that behave differently from Playwright, and the docs say what the address check does not block.
 - Issue and pull request templates, a code of conduct and Dependabot for GitHub Actions.
+- A GitHub Actions workflow builds the Linux release and runs every release suite on it, including the benchmark and Docker.
 
 ## 0.1.0-rc.2
 
