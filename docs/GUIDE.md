@@ -326,9 +326,11 @@ docker run --rm --user pwuser \
 
 The [release scorecard](../results/SCORECARD.md) reports what ran on which platform. The [benchmark protocol](../contracts/benchmark.json) records the workload and comparison gate. See the [dependency pins](../contracts/dependencies.json), raw evidence for [Linux](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.3/pwb-0.1.0-rc.3-evidence-linux-x86_64.tar.gz) and [macOS](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.3/pwb-0.1.0-rc.3-evidence-macos-arm64.tar.gz), and [SHA-256 manifest](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.3/SHA256SUMS) for reproduction.
 
-Results for the previous candidate are in [`results/rc.1`](../results/rc.1/SCORECARD.md).
+Results for earlier candidates are in [`results/rc.2`](../results/rc.2/SCORECARD.md) and [`results/rc.1`](../results/rc.1/SCORECARD.md).
 
 ## Cut a release
+
+Push to a branch named `release/<version>` to build and test the Linux release in GitHub Actions. Download its `release-linux-x86_64` artifact and package it with `bash scripts/package.sh linux-x86_64 <binary>`. Changes reach `main` through a pull request.
 
 Set the version in `package.json`, `package-lock.json`, `src/cli.blood`, `reference/playwright.mjs` and the docs. Then, on each platform, with nothing else running:
 

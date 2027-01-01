@@ -31,6 +31,8 @@ We timed one full booking test on each driver: open a new browser, fill in the f
 | Linux, 4-core Xeon VM | **256–260 ms** | 640–651 ms | **about 60%** |
 | Mac, Apple M4 Pro | **236–244 ms** | 365–400 ms | **35–39%** |
 
+We took these times on `0.1.0-rc.2`. The driver in `0.1.0-rc.3` differs only in its exit codes, and the scorecard has its own timings.
+
 That's one local test with a new browser every time. Most Playwright suites keep one browser open and give each test a new context, and then **Playwright is faster**: on an Apple M5 Pro the same test took 97 ms in Playwright and 223 ms in Bloodright (medians of 100 runs). Bloodright can't keep a browser open between tests yet. So it helps most when you run one check at a time, such as in a git hook or a single pipeline step. Time it on your machine with `node fixtures/warm.mjs`.
 
 All the numbers are in the [scorecard](results/SCORECARD.md), and you can [run the benchmark yourself](docs/GUIDE.md#cut-a-release).

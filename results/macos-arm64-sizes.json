@@ -1,0 +1,13 @@
+{
+  "platform": "darwin",
+  "arch": "arm64",
+  "browser": "159.0.8154.6",
+  "unit": "logical bytes of regular files",
+  "bloodBytes": 304672,
+  "referenceBytes": 13995924,
+  "playwrightCore": "1.65.1",
+  "browserBytes": 216095742,
+  "nodeExecutableBytes": 120965360,
+  "bloodWithSharedBrowserBytes": 216400414,
+  "referenceWithSharedBrowserBytes": 230091666
+}
