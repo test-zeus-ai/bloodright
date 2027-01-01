@@ -150,6 +150,9 @@ export function claim(directory, runId) {
 export const outcome = (result = 'PASS', reason = 'COMPLETE') => ({result, reason});
 export const unsupported = reason => reason.startsWith('UNSUPPORTED_');
 export function exitCode({result, reason}) {
-  const causes = {CLEANUP_FAILED: 9, BROWSER_LOSS: 8, CANCELLED: 7, TIMEOUT: 6, ACTION_TIMEOUT: 6, ASSERTION_TIMEOUT: 6};
-  return causes[reason] ?? ({PASS: 0, FAIL: 1, INVALID: 2, UNSUPPORTED: 3, UNKNOWN: 4}[result] ?? 5);
+  const faults = {CLEANUP_FAILED: 9, BROWSER_LOSS: 8, CANCELLED: 7};
+  const timeouts = {TIMEOUT: 6, ACTION_TIMEOUT: 6, ASSERTION_TIMEOUT: 6};
+  // A check that never came true is a failed test, not a driver timeout.
+  return faults[reason] ?? (result === 'FAIL' ? 1 : timeouts[reason]) ??
+    ({PASS: 0, INVALID: 2, UNSUPPORTED: 3, UNKNOWN: 4}[result] ?? 5);
 }

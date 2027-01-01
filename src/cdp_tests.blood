@@ -59,3 +59,12 @@ test "writes stay in flight until the server answers" {
     event(mut page, "{\"sessionId\":\"s\",\"method\":\"Network.loadingFailed\",\"params\":{\"requestId\":\"3\"}}")
     assert page.writes == ""
 }
+
+test "a failed check exits 1 and an expired run exits 6" {
+    assert exit_code("FAIL", "ASSERTION_TIMEOUT") == 1
+    assert exit_code("FAIL", "ACTION_TIMEOUT") == 1
+    assert exit_code("ERROR", "TIMEOUT") == 6
+    assert exit_code("UNKNOWN", "ACTION_TIMEOUT") == 6
+    assert exit_code("UNKNOWN", "CANCELLED") == 7
+    assert exit_code("ERROR", "CLEANUP_FAILED") == 9
+}
