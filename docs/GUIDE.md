@@ -67,7 +67,7 @@ git clone --branch v0.1.0-rc.2 https://github.com/test-zeus-ai/bloodright.git
 cd bloodright
 ```
 
-Run the next block from that folder, the source workspace. The lockfile pins Playwright Core and the installer selects the matching browser revision.
+Run the next block from that folder, the source workspace. The lockfile pins Playwright Core and the installer selects the matching browser revision. Playwright's installer also deletes cached browser builds that no Playwright install on your machine still uses. To leave your cache alone, set `PLAYWRIGHT_BROWSERS_PATH` to a new folder first.
 
 ```bash
 npm ci --ignore-scripts --no-audit --no-fund
@@ -244,6 +244,16 @@ As in Playwright, a step waits for its element, and a selector that matches two 
 - Firefox and Safari
 - Tests that need loops, shared setup or page objects, because a plan is plain JSON
 
+### What behaves differently
+
+| Case | Bloodright |
+|---|---|
+| Number, date and `contenteditable` fields | `fill` can't type into them. The step fails with evidence `NOT_EDITABLE`. |
+| A field that reformats what you type, such as a phone number | `fill` checks that the field holds exactly your value, so the run ends `UNKNOWN` with reason `FILL_MISMATCH`. |
+| A page that is meant to return 404 or another error status | The run fails with `NAVIGATION_HTTP` before any check. |
+| A link that opens a new tab | The click passes and the plan stays on the first page. |
+| The wrong text on the page | The event says `ASSERTION_MISMATCH` but not what the page showed. Add a `readText` step before the check to see it. |
+
 The saved-record check only works with the booking demo for now. Leave `verify` out of plans for your own app; those tests check the page only.
 
 ## Interpret results and troubleshoot
@@ -262,12 +272,12 @@ For `UNKNOWN`, reconcile the original `runId` against the fixture service or its
 | Direct CLI exit | Meaning or first check |
 |---:|---|
 | 0 | Test passed |
-| 1 | Failed expectation, navigation or strictness failure, or contradictory ledger. Inspect the failing step and the `verify` record. |
+| 1 | The test failed: a check or element never became ready, a navigation or strictness failure, or a contradictory ledger. Inspect the failing step and the `verify` record. `0.1.0-rc.2` and older exit 6 when the check or element ran out of time. |
 | 2 | Invalid plan, configuration, or fixture. `PLAN_FILE_UNREADABLE` means the path is missing, relative, a symlink or too large. Otherwise check the environment, the screenshot directory, and whether the ledger is fresh. |
 | 3 | Unsupported operation, schema, origin, or browser. Check `pwb capabilities` and the Headless Shell version. |
 | 4 | Unknown outcome without a more specific terminal code. Reconcile by run ID. |
 | 5 | Driver, launch, or protocol error. For `BROWSER_LAUNCH_FAILED`, read the event's `evidence` for the browser's own message. |
-| 6 | Deadline expired. Check the failed step and its budget. |
+| 6 | The run or an action already sent to the page ran out of time, so the outcome is not known. Check the failed step and its budget. |
 | 7 | Run cancelled. |
 | 8 | Browser or transport pipe lost. |
 | 9 | Cleanup failed. Inspect the cleanup event and check for a remaining browser process or profile. |

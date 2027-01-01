@@ -19,7 +19,9 @@ Bloodright is before 1.0. Security fixes go into the latest release only.
 ## What to report
 
 - Typed values that show up in events, logs or screenshots when they should be hidden.
-- A test plan that reaches a page outside your own machine, or writes files outside the folders you set.
+- A test plan that opens an address outside the allowed origin without the run being refused, or writes files outside the folders you set.
 - A browser or browser profile left behind after a run.
+
+One limit to know about: the address check runs after a page opens. Your app can still redirect, submit a form or load files from another address, so don't treat Bloodright as a network sandbox. In Docker, `--network none` blocks everything except the container itself.
 
 Please report problems in Chromium, Playwright or Blood to those projects.
