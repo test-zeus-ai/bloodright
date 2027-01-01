@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Exit codes:** a check that fails, such as the wrong text on the page, now exits 1 as the guide says. It exited 6, the same as an expired run, so CI could not tell a failed test from a stuck one.
+
+### Added
+
+- `fixtures/warm.mjs` times Bloodright against Playwright reusing an open browser, and the README gives the result.
+- The guide lists cases that behave differently from Playwright, and the docs say what the address check does not block.
+- Issue and pull request templates, a code of conduct and Dependabot for GitHub Actions.
+
 ## 0.1.0-rc.2
 
 Fixes from QA of `0.1.0-rc.1`. Where the Playwright reference had the same bug, it is fixed there too.

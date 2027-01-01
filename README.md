@@ -15,8 +15,8 @@
 
 <table align="center">
   <tr>
-    <td align="center"><h1>2.5× as fast</h1><b>as Playwright on Linux</b><br>about 260 ms instead of 650 ms</td>
-    <td align="center"><h1>1.5× as fast</h1><b>as Playwright on a Mac</b><br>about 240 ms instead of 380 ms</td>
+    <td align="center"><h1>2.5× as fast</h1><b>as Playwright from a cold start on Linux</b><br>about 260 ms instead of 650 ms</td>
+    <td align="center"><h1>1.5× as fast</h1><b>as Playwright from a cold start on a Mac</b><br>about 240 ms instead of 380 ms</td>
   </tr>
 </table>
 
@@ -31,7 +31,9 @@ We timed one full booking test on each driver: open a new browser, fill in the f
 | Linux, 4-core Xeon VM | **256–260 ms** | 640–651 ms | **about 60%** |
 | Mac, Apple M4 Pro | **236–244 ms** | 365–400 ms | **35–39%** |
 
-That's one local test with a new browser every time. We haven't timed this version against Playwright reusing a browser that's already open. All the numbers are in the [scorecard](results/SCORECARD.md), and you can [run the benchmark yourself](docs/GUIDE.md#cut-a-release).
+That's one local test with a new browser every time. Most Playwright suites keep one browser open and give each test a new context, and then **Playwright is faster**: on an Apple M5 Pro the same test took 97 ms in Playwright and 223 ms in Bloodright (medians of 100 runs). Bloodright can't keep a browser open between tests yet. So it helps most when you run one check at a time, such as in a git hook or a single pipeline step. Time it on your machine with `node fixtures/warm.mjs`.
+
+All the numbers are in the [scorecard](results/SCORECARD.md), and you can [run the benchmark yourself](docs/GUIDE.md#cut-a-release).
 
 The program is about 300 KB, plus the browser. It runs without Node.js.
 
@@ -108,7 +110,7 @@ The `verify` line says exactly one booking must exist when the test ends. You ca
 
 This is an early release candidate, so please don't swap out your Playwright suite for it. You can [try one of your own tests](docs/GUIDE.md#coming-from-playwright) next to it.
 
-- It only opens pages on your own machine at `http://127.0.0.1:<port>`. Other addresses, including `http://localhost`, are refused.
+- It only opens pages on your own machine at `http://127.0.0.1:<port>`. Other addresses, including `http://localhost`, are refused. If a page sends the browser to another address, Bloodright stops the test once that page has opened. It doesn't block the request, or images, scripts and API calls to other addresses.
 - It handles one page at a time, in one pinned version of Chromium.
 - The saved-record check only works with the booking demo in this repo. It can't connect to your own database or API yet.
 
