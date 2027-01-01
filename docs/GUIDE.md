@@ -4,7 +4,7 @@
 
 New here? Start with the [README](../README.md).
 
-Bloodright by TestZeus is a Blood-based browser driver for local Chromium test fixtures. It verifies the result of an action independently of the UI. In the booking fixture, a click and a visible “Booked” message are followed by a check that the service saved exactly one record. A Playwright reference adapter runs the same plans and emits the same evidence format. The CLI in `0.1.0-rc.2` is `pwb`. The [changelog](../CHANGELOG.md) lists what changed.
+Bloodright by TestZeus is a Blood-based browser driver for local Chromium test fixtures. It verifies the result of an action independently of the UI. In the booking fixture, a click and a visible “Booked” message are followed by a check that the service saved exactly one record. A Playwright reference adapter runs the same plans and emits the same evidence format. The CLI in `0.1.0-rc.3` is `pwb`. The [changelog](../CHANGELOG.md) lists what changed.
 
 ## Contents
 
@@ -25,9 +25,9 @@ This release candidate drives one page at `http://127.0.0.1:<port>` with a fresh
 
 ## Install and verify
 
-`0.1.0-rc.2` is a release candidate with packages for Linux x86-64 and macOS arm64 (Apple Silicon, macOS 15 or newer). Both passed the full suite. Both platforms use **Chrome Headless Shell 159.0.8154.6**. The native executable runs without Node.js. Install Node.js 22 or newer for the Playwright reference, fixture harness, or browser setup commands below.
+`0.1.0-rc.3` is a release candidate with packages for Linux x86-64 and macOS arm64 (Apple Silicon, macOS 15 or newer). Both passed the full suite. Both platforms use **Chrome Headless Shell 159.0.8154.6**. The native executable runs without Node.js. Install Node.js 22 or newer for the Playwright reference, fixture harness, or browser setup commands below.
 
-[Linux x86-64](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.2/pwb-0.1.0-rc.2-linux-x86_64.tar.gz) · [macOS arm64](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.2/pwb-0.1.0-rc.2-macos-arm64.tar.gz) · [Checksums](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.2/SHA256SUMS) · [Release page](https://github.com/test-zeus-ai/bloodright/releases/tag/v0.1.0-rc.2)
+[Linux x86-64](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.3/pwb-0.1.0-rc.3-linux-x86_64.tar.gz) · [macOS arm64](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.3/pwb-0.1.0-rc.3-macos-arm64.tar.gz) · [Checksums](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.3/SHA256SUMS) · [Release page](https://github.com/test-zeus-ai/bloodright/releases/tag/v0.1.0-rc.3)
 
 ![Bloodright terminal recording of archive verification, installation, and a capability check](../assets/bloodright-install.gif)
 
@@ -42,8 +42,8 @@ case "$(uname -s):$(uname -m)" in
   *) printf 'Unsupported platform\n' >&2; exit 1 ;;
 esac
 
-package="pwb-0.1.0-rc.2-$platform"
-release=https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.2
+package="pwb-0.1.0-rc.3-$platform"
+release=https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.3
 curl -fsSLO "$release/$package.tar.gz"
 curl -fsSLO "$release/$package.tar.gz.sha256"
 shasum -a 256 -c "$package.tar.gz.sha256" || exit 1
@@ -63,7 +63,7 @@ The install GIF uses a Headless Shell already in the local cache. If your enviro
 The package holds the driver only. The test harness and fixtures are in this repository:
 
 ```bash
-git clone --branch v0.1.0-rc.2 https://github.com/test-zeus-ai/bloodright.git
+git clone --branch v0.1.0-rc.3 https://github.com/test-zeus-ai/bloodright.git
 cd bloodright
 ```
 
@@ -324,7 +324,7 @@ docker run --rm --user pwuser \
 
 ## Review release evidence
 
-The [release scorecard](../results/SCORECARD.md) reports what ran on which platform. The [benchmark protocol](../contracts/benchmark.json) records the workload and comparison gate. See the [dependency pins](../contracts/dependencies.json), raw evidence for [Linux](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.2/pwb-0.1.0-rc.2-evidence-linux-x86_64.tar.gz) and [macOS](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.2/pwb-0.1.0-rc.2-evidence-macos-arm64.tar.gz), and [SHA-256 manifest](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.2/SHA256SUMS) for reproduction.
+The [release scorecard](../results/SCORECARD.md) reports what ran on which platform. The [benchmark protocol](../contracts/benchmark.json) records the workload and comparison gate. See the [dependency pins](../contracts/dependencies.json), raw evidence for [Linux](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.3/pwb-0.1.0-rc.3-evidence-linux-x86_64.tar.gz) and [macOS](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.3/pwb-0.1.0-rc.3-evidence-macos-arm64.tar.gz), and [SHA-256 manifest](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.3/SHA256SUMS) for reproduction.
 
 Results for the previous candidate are in [`results/rc.1`](../results/rc.1/SCORECARD.md).
 

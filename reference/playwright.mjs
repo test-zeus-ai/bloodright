@@ -259,7 +259,7 @@ async function run(plan) {
 
 async function main() {
   const [command, path, ...extra] = process.argv.slice(2);
-  if (command === '--version') { console.log('pwb reference 0.1.0-rc.2 (Playwright 1.65.1)'); return; }
+  if (command === '--version') { console.log('pwb reference 0.1.0-rc.3 (Playwright 1.65.1)'); return; }
   if (command === 'capabilities') {
     console.log(JSON.stringify({engine: 'playwright', plan: 'pwb.plan/1', events: 'pwb.event/1',
       browser: version, scope: 'loopback-chromium', ops: operations}));

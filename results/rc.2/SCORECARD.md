@@ -1,8 +1,8 @@
 # Bloodright 0.1.0-rc.2 release scorecard
 
-<img src="../assets/bloodright.svg" width="48" height="48" alt="Bloodright B, lightning bolt, and R icon">
+<img src="../../assets/bloodright.svg" width="48" height="48" alt="Bloodright B, lightning bolt, and R icon">
 
-On Linux x86-64 and macOS arm64 this candidate passed every correctness suite and the cold-start performance gate. The [previous scorecard](rc.1/SCORECARD.md) covers `0.1.0-rc.1`.
+On Linux x86-64 and macOS arm64 this candidate passed every correctness suite and the cold-start performance gate. The [previous scorecard](../rc.1/SCORECARD.md) covers `0.1.0-rc.1`.
 
 ## Correctness
 
@@ -60,7 +60,7 @@ The Blood driver is 97.9% smaller on Linux and 97.8% smaller on macOS. With the 
 
 Both drivers use Chrome Headless Shell 159.0.8154.6 with Chromium sandboxing enabled. The Linux binary links against glibc 2.34 or newer. Run `bash scripts/verify-release.sh` to repeat every suite.
 
-- [Build and test commands](../README.md)
-- [Benchmark protocol](../contracts/benchmark.json)
+- [Build and test commands](../../README.md)
+- [Benchmark protocol](../../contracts/benchmark.json)
 - Environment and build hashes: [Linux](linux-x86_64-environment.json), [macOS](macos-arm64-environment.json)
 - Raw evidence: [Linux](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.2/pwb-0.1.0-rc.2-evidence-linux-x86_64.tar.gz), [macOS](https://github.com/test-zeus-ai/bloodright/releases/download/v0.1.0-rc.2/pwb-0.1.0-rc.2-evidence-macos-arm64.tar.gz)
